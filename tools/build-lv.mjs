@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createTranslator, translateHtml, relink } from "./i18n.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://www.jumtueksperti.lv";
@@ -140,7 +141,7 @@ const processIcon = (i) => `<div class="process-illus" aria-hidden="true"><svg v
 // key = pieteikuma formas pakalpojuma atslēga (kontakti/?pakalpojums=key)
 const SERVICES = [
   {
-    slug: "tehniska-apsekosana", key: "apsekosana", icon: "search", ru: "ru/uslugi/obsledovanie-kryshi/",
+    slug: "tehniska-apsekosana", key: "apsekosana", icon: "search",
     old: "jumtu-ekspertize",
     name: "Tehniskā apsekošana", short: "Jumta, fasādes vai visas ēkas stāvokļa novērtējums.",
     img: "assets/objects/jeb-object-historic-roof-context.jpg",
@@ -173,7 +174,7 @@ const SERVICES = [
     related: ["nopludes-un-hidroizolacija", "apsekosana-pirms-iegades", "projekti-un-mezgli"],
   },
   {
-    slug: "apsekosana-pirms-iegades", key: "pirms-iegades", icon: "house", ru: null,
+    slug: "apsekosana-pirms-iegades", key: "pirms-iegades", icon: "house",
     name: "Apsekošana pirms iegādes", short: "Neatkarīga pārbaude pirms mājas vai dzīvokļa pirkšanas.",
     img: "assets/objects/jeb-object-facade-project-context.jpg",
     title: "Būves apsekošana pirms iegādes",
@@ -204,7 +205,7 @@ const SERVICES = [
     related: ["tehniska-apsekosana", "nopludes-un-hidroizolacija", "konsultacijas"],
   },
   {
-    slug: "nopludes-un-hidroizolacija", key: "noplude", icon: "drop", ru: "ru/uslugi/proverka-gidroizolyatsii/",
+    slug: "nopludes-un-hidroizolacija", key: "noplude", icon: "drop",
     old: "hidroizolacijas-parbaude",
     name: "Noplūdes un hidroizolācija", short: "Noplūžu cēloņi, mitrums un hidroizolācijas pārbaude.",
     img: "assets/objects/jeb-object-national-library-context.jpg",
@@ -237,7 +238,7 @@ const SERVICES = [
     related: ["tehniska-apsekosana", "uzraudziba", "konsultacijas"],
   },
   {
-    slug: "uzraudziba", key: "uzraudziba", icon: "helmet", ru: "ru/uslugi/stroitelnyy-nadzor/",
+    slug: "uzraudziba", key: "uzraudziba", icon: "helmet",
     old: "buvuzraudziba",
     name: "Būvuzraudzība un tehniskā uzraudzība", short: "Būvuzraudzība, tehniskā un autoruzraudzība.",
     img: "assets/objects/cc-riga-constructions-zunda-towers.jpg",
@@ -271,7 +272,7 @@ const SERVICES = [
     related: ["projekti-un-mezgli", "tehniska-apsekosana", "jumta-drosibas-sistemas"],
   },
   {
-    slug: "projekti-un-mezgli", key: "projekti", icon: "square", ru: "ru/uslugi/analiz-proekta/",
+    slug: "projekti-un-mezgli", key: "projekti", icon: "square",
     old: "projektu-analize",
     name: "Projekti un mezglu izstrāde", short: "Risinājumu izvērtēšana, mezgli, darbu apjomi un tāmes.",
     img: "assets/objects/jeb-object-facade-project-context.jpg",
@@ -315,7 +316,7 @@ const SERVICES = [
     related: ["uzraudziba", "tehniska-apsekosana", "konsultacijas"],
   },
   {
-    slug: "jumta-drosibas-sistemas", key: "drosiba", icon: "shield", ru: null,
+    slug: "jumta-drosibas-sistemas", key: "drosiba", icon: "shield",
     name: "Jumta drošības sistēmas", short: "Kritiena aizsardzība un droša piekļuve jumtam.",
     img: "assets/objects/jeb-object-construction-context.jpg",
     title: "Jumta drošības sistēmas",
@@ -345,7 +346,7 @@ const SERVICES = [
     related: ["uzraudziba", "projekti-un-mezgli", "apmacibas-un-seminari"],
   },
   {
-    slug: "konsultacijas", key: "konsultacija", icon: "chat", ru: "ru/uslugi/konsultatsii/",
+    slug: "konsultacijas", key: "konsultacija", icon: "chat",
     name: "Konsultācijas", short: "Jumts, fasāde, terase, materiāli un ēkas uzturēšana.",
     img: "assets/objects/cc-riga-castle.jpg",
     title: "Konsultācijas par jumtiem, fasādēm un hidroizolāciju",
@@ -376,7 +377,7 @@ const SERVICES = [
     related: ["tehniska-apsekosana", "projekti-un-mezgli", "apmacibas-un-seminari"],
   },
   {
-    slug: "apmacibas-un-seminari", key: "apmacibas", icon: "board", ru: null,
+    slug: "apmacibas-un-seminari", key: "apmacibas", icon: "board",
     name: "Apmācības un semināri", short: "Praktiskas apmācības un teorētiski semināri.",
     img: "assets/objects/jeb-object-historic-roof-context-crop.jpg",
     title: "Apmācības un semināri par jumtiem un hidroizolāciju",
@@ -572,9 +573,9 @@ function footerServices(to) {
   return SERVICES.map((s) => `<li><a href="${to(`pakalpojumi/${s.slug}/`)}">${esc(s.name)}</a></li>`).join("");
 }
 
-function header(L, lvPath, ruPath) {
+function header(L, sw) {
   const to = L.to;
-  return `<a class="skip-link" href="#main">Pāriet uz saturu</a> <header class="site-header"> <div class="container header-inner"> <a class="brand" href="${to("")}" aria-label="Jumtu ekspertīžu birojs sākums"> <picture> <img class="brand-logo" src="${L.asset("assets/img/jeb-logo-full.webp")}" alt="Jumtu ekspertīžu birojs" width="403" height="300"> </picture> </a> <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"> <span></span> <span></span> <span></span> <span class="sr-only">Atvērt navigāciju</span> </button> <nav id="primary-nav" class="primary-nav" aria-label="Galvenā navigācija"> <a href="${to("")}">Sākums</a><a href="${to("pakalpojumi/")}">Pakalpojumi</a><a href="${to("objekti/")}">Objekti</a><a href="${to("padomi/")}">Padomi un video</a><a href="${to("sertifikati/")}">Sertifikāti</a><a href="${to("par-mums/")}">Par mums</a><a href="${to("kontakti/")}">Kontakti</a> <div class="language-switcher" aria-label="Valoda"> <a href="${to(lvPath)}" data-lang-link class="is-active" lang="lv" hreflang="lv">LV</a> <a href="${to(ruPath)}" data-lang-link lang="ru" hreflang="ru">RU</a> </div> <a class="nav-cta" href="${L.form()}">Pieteikt pakalpojumu</a> </nav> </div> </header> ${MENU_SCRIPT}`;
+  return `<a class="skip-link" href="#main">Pāriet uz saturu</a> <header class="site-header"> <div class="container header-inner"> <a class="brand" href="${to("")}" aria-label="Jumtu ekspertīžu birojs sākums"> <picture> <img class="brand-logo" src="${L.asset("assets/img/jeb-logo-full.webp")}" alt="Jumtu ekspertīžu birojs" width="403" height="300"> </picture> </a> <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"> <span></span> <span></span> <span></span> <span class="sr-only">Atvērt navigāciju</span> </button> <nav id="primary-nav" class="primary-nav" aria-label="Galvenā navigācija"> <a href="${to("")}">Sākums</a><a href="${to("pakalpojumi/")}">Pakalpojumi</a><a href="${to("objekti/")}">Objekti</a><a href="${to("padomi/")}">Padomi un video</a><a href="${to("sertifikati/")}">Sertifikāti</a><a href="${to("par-mums/")}">Par mums</a><a href="${to("kontakti/")}">Kontakti</a> <div class="language-switcher" aria-label="Valoda"> <a href="${sw.lv}" data-lang-link${sw.lang === "lv" ? ' class="is-active" aria-current="true"' : ""} lang="lv" hreflang="lv">LV</a> <a href="${sw.en}" data-lang-link${sw.lang === "en" ? ' class="is-active" aria-current="true"' : ""} lang="en" hreflang="en">EN</a> </div> <a class="nav-cta" href="${L.form()}">Pieteikt pakalpojumu</a> </nav> </div> </header> ${MENU_SCRIPT}`;
 }
 
 function footer(L) {
@@ -582,14 +583,18 @@ function footer(L) {
   return `<footer class="site-footer" id="site-footer"> <div class="container footer-grid"> <section> <img class="footer-logo" src="${L.asset("assets/img/jeb-logo-full.webp")}" alt="Jumtu ekspertīžu birojs" width="403" height="300" loading="lazy"> <p>${FOOTER_TEXT}</p> </section> <section> <h2>Pakalpojumi</h2> <ul> ${footerServices(to)} </ul> </section> <section> <h2>Kontakti</h2> <ul> <li><a href="mailto:${EMAIL}">${EMAIL}</a></li> <li><a href="${PHONE_HREF}">${PHONE}</a></li> <li><a href="tel:+37167520399">+371 67520399</a></li> <li>${ADDRESS}</li> </ul> </section> <section> <h2>Juridiski</h2> <ul> <li><a href="${to("privatuma-politika/")}">Privātuma politika</a></li> <li><a href="${to("juridiska-informacija/")}">Juridiskā informācija</a></li> <li>&quot;Jumtu ekspertīžu birojs&quot; SIA</li> <li>Reģ. Nr. 40003733048</li> </ul> </section> </div> <div class="container footer-bottom"> <span>© 2026 Jumtu ekspertīžu birojs</span> <span>jumtueksperti.lv</span> </div> </footer> ${HASH_SCRIPT} ${REVEAL_SCRIPT}`;
 }
 
-// ruPath = RU lapa ar tādu pašu saturu (hreflang); ruSwitch = kur ved RU poga, ja tādas lapas nav.
-function page({ lvPath, ruPath = null, ruSwitch = "ru/", title, description, bodyClass = "", main, jsonld = null, extraHead = "", noindex = false }) {
+// lang = "lv" vai "en". Angļu lapu veido no tās pašas latviešu lapas (sk. writePage): galva un valodu pārslēgs šeit, teksts no kataloga.
+function page({ lvPath, lvFile = null, title, description, bodyClass = "", main, jsonld = null, extraHead = "", noindex = false, lang = "lv" }) {
   const depth = lvPath ? lvPath.split("/").filter(Boolean).length : 0;
   const L = makeLinks(depth);
   const url = SITE + "/" + lvPath;
-  const ruUrl = ruPath ? SITE + "/" + ruPath.replace(/\/$/, "") : null;
+  const lvF = lvFile || (lvPath ? lvPath + "index.html" : "index.html");
+  const enF = enFileOf(lvF);
+  const lvUrl = url, enUrl = SITE + "/" + enF.replace(/index[.]html$/, "");
+  const own = lang === "en" ? enUrl : lvUrl;
+  const sw = { lang, lv: relFile(lang === "en" ? enF : lvF, lvF), en: relFile(lang === "en" ? enF : lvF, enF) };
   const fullTitle = lvPath ? `${title} | Jumtu ekspertīžu birojs` : title;
-  const html = `<!DOCTYPE html><html lang="lv"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(fullTitle)}</title><meta name="description" content="${esc(description)}">${noindex ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${url}"><link rel="alternate" hreflang="lv" href="${url}">${ruUrl ? `<link rel="alternate" hreflang="ru" href="${ruUrl}">` : ""}<link rel="alternate" hreflang="x-default" href="${url}">`}<link rel="icon" type="image/png" href="${L.asset("favicon.png")}"><link rel="apple-touch-icon" href="${L.asset("apple-touch-icon.png")}"><meta property="og:title" content="${esc(fullTitle)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Jumtu ekspertīžu birojs">${noindex ? "" : `<meta property="og:url" content="${url}">`}<meta property="og:locale" content="lv_LV"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:image" content="${OG_IMAGE}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Jumtu ekspertīžu birojs — jumtu un ēku tehniskā apsekošana"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#c94b2d"><link rel="preload" href="${L.asset("_astro/fonts/open-sans-latin-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin><link rel="preload" href="${L.asset("_astro/fonts/open-sans-latin-ext-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${L.asset(CSS)}"><link rel="stylesheet" href="${L.asset(JEB_CSS)}"><link rel="expect" href="#site-footer" blocking="render">${extraHead}${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ""}</head> <body class="${bodyClass}"> ${header(L, lvPath, ruPath || ruSwitch)} <main id="main"> ${stripEyebrows(main(L))} </main> ${footer(L)} ${CALL_BAR} </body> </html>`;
+  const html = `<!DOCTYPE html><html lang="${lang}"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(fullTitle)}</title><meta name="description" content="${esc(description)}">${noindex ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${own}"><link rel="alternate" hreflang="lv" href="${lvUrl}"><link rel="alternate" hreflang="en" href="${enUrl}"><link rel="alternate" hreflang="x-default" href="${lvUrl}">`}<link rel="icon" type="image/png" href="${L.asset("favicon.png")}"><link rel="apple-touch-icon" href="${L.asset("apple-touch-icon.png")}"><meta property="og:title" content="${esc(fullTitle)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Jumtu ekspertīžu birojs">${noindex ? "" : `<meta property="og:url" content="${own}">`}<meta property="og:locale" content="${lang === "en" ? "en_GB" : "lv_LV"}"><meta property="og:locale:alternate" content="${lang === "en" ? "lv_LV" : "en_GB"}"><meta property="og:image" content="${OG_IMAGE}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Jumtu ekspertīžu birojs — jumtu un ēku tehniskā apsekošana"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#c94b2d"><link rel="preload" href="${L.asset("_astro/fonts/open-sans-latin-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin><link rel="preload" href="${L.asset("_astro/fonts/open-sans-latin-ext-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${L.asset(CSS)}"><link rel="stylesheet" href="${L.asset(JEB_CSS)}"><link rel="expect" href="#site-footer" blocking="render">${extraHead}${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ""}</head> <body class="${bodyClass}"> ${header(L, sw)} <main id="main"> ${stripEyebrows(main(L))} </main> ${footer(L)} ${CALL_BAR} </body> </html>`;
   return html;
 }
 
@@ -808,50 +813,84 @@ function write(rp, html) {
   console.log("wrote", rp);
 }
 
-write("index.html", page({
-  lvPath: "", ruPath: "ru/", title: "Jumtu ekspertīžu birojs — jumtu un ēku tehniskā apsekošana un būvuzraudzība",
+// ---------------------------------------------------------------- Angļu valoda (/en/)
+// Angļu lapa = tā pati latviešu lapa, kurai teksts aizstāts no kataloga tools/i18n/en.json un saites
+// pārrēķinātas uz angļu adresēm. Ja katalogā trūkst kāda teksta, būvēšana apstājas un parāda sarakstu.
+const EN_SECTION = { pakalpojumi: "services", objekti: "projects", padomi: "tips", sertifikati: "certificates", "par-mums": "about", kontakti: "contact", "privatuma-politika": "privacy-policy", "juridiska-informacija": "legal-information" };
+const EN_SERVICE = { "tehniska-apsekosana": "technical-inspection", "apsekosana-pirms-iegades": "pre-purchase-inspection", "nopludes-un-hidroizolacija": "leaks-and-waterproofing", uzraudziba: "construction-supervision", "projekti-un-mezgli": "design-review-and-details", "jumta-drosibas-sistemas": "roof-safety-systems", konsultacijas: "consultations", "apmacibas-un-seminari": "training-and-seminars" };
+// Latviešu lapas fails -> angļu lapas fails (citi faili, piem. attēli, paliek kā ir: atgriež null)
+function enFileOf(lvFile) {
+  const p = lvFile.replace(/\\/g, "/");
+  if (p === "index.html") return "en/index.html";
+  if (p === "404.html") return "en/404.html";
+  const parts = p.split("/");
+  if (parts[parts.length - 1] !== "index.html" || !EN_SECTION[parts[0]]) return null;
+  const out = ["en", EN_SECTION[parts[0]]];
+  if (parts.length === 3) { if (!EN_SERVICE[parts[1]]) return null; out.push(EN_SERVICE[parts[1]]); }
+  return out.join("/") + "/index.html";
+}
+const relFile = (fromFile, toFile) => path.posix.relative(path.posix.dirname(fromFile), toFile) || path.posix.basename(toFile);
+const EN_DICT = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/i18n/en.json"), "utf8"));
+const EN = createTranslator(EN_DICT);
+const enPages = [];
+
+function writePage(lvFile, opts) {
+  write(lvFile, page({ ...opts, lvFile, lang: "lv" }));
+  const enFile = enFileOf(lvFile);
+  let html = page({ ...opts, lvFile, lang: "en" });
+  html = translateHtml(html, EN.tr);
+  html = relink(html, lvFile, enFile, (target) => enFileOf(target));
+  // Strukturētajos datos lapas adrese arī angliski; formas valoda angliski
+  html = html.replace(/(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/g, (m, a, b, c) => a + b.replace(/https:\/\/www\.jumtueksperti\.lv\/([^"#?]*)/g, (u, p) => { const e = enFileOf(p ? p.replace(/\/?$/, "/index.html") : "index.html"); return e ? SITE + "/" + e.replace(/index\.html$/, "") : u; }) + c);
+  html = html.replace('name="locale" value="lv"', 'name="locale" value="en"');
+  write(enFile, html);
+  if (!opts.noindex) enPages.push(enFile.replace(/index\.html$/, ""));
+}
+
+writePage("index.html", {
+  lvPath: "", title: "Jumtu ekspertīžu birojs — jumtu un ēku tehniskā apsekošana un būvuzraudzība",
   description: "Jumtu un ēku tehniskā apsekošana, būvuzraudzība, noplūžu cēloņu noteikšana, projektu izvērtēšana, mezglu izstrāde un apmācības. Pieredze kopš 1989. gada.",
   main: homeMain, jsonld: { "@context": "https://schema.org", "@graph": [ORG, PERSON] },
-}));
+});
 
-write("pakalpojumi/index.html", page({
-  lvPath: "pakalpojumi/", ruPath: "ru/uslugi/", title: "Pakalpojumi",
+writePage("pakalpojumi/index.html", {
+  lvPath: "pakalpojumi/", title: "Pakalpojumi",
   description: "Jumtu un ēku tehniskā apsekošana, apsekošana pirms iegādes, noplūdes un hidroizolācija, būvuzraudzība, projekti un mezgli, drošības sistēmas, konsultācijas un apmācības.",
   bodyClass: "construction-supervision-page", main: servicesIndexMain,
-}));
+});
 
 for (const s of SERVICES) {
-  write(`pakalpojumi/${s.slug}/index.html`, page({
-    lvPath: `pakalpojumi/${s.slug}/`, ruPath: s.ru, ruSwitch: "ru/uslugi/", title: s.title, description: s.description,
+  writePage(`pakalpojumi/${s.slug}/index.html`, {
+    lvPath: `pakalpojumi/${s.slug}/`, title: s.title, description: s.description,
     bodyClass: "construction-supervision-page", main: serviceMain(s),
     jsonld: { "@context": "https://schema.org", "@type": "Service", name: s.title, description: s.description, serviceType: s.name, provider: { "@id": SITE + "/#organization" }, areaServed: "LV", url: `${SITE}/pakalpojumi/${s.slug}/` },
-  }));
+});
   if (s.old) write(`pakalpojumi/${s.old}/index.html`, redirectPage(2, `pakalpojumi/${s.slug}/`));
 }
 
-write("objekti/index.html", page({
-  lvPath: "objekti/", ruPath: "ru/obekty/", title: "Objekti un pieredze",
+writePage("objekti/index.html", {
+  lvPath: "objekti/", title: "Objekti un pieredze",
   description: "Rīgas Doma baznīca, Sv. Pētera baznīca, Rundāles pils, Krustpils baznīca (2. vieta skatē Gada labākā būve Latvijā 2025) un citi objekti: jumtu apsekošana, risinājumi un būvuzraudzība.",
   main: objectsMain,
-}));
+});
 
-write("par-mums/index.html", page({
-  lvPath: "par-mums/", ruPath: "ru/o-nas/", title: "Par mums — Armands Liede",
+writePage("par-mums/index.html", {
+  lvPath: "par-mums/", title: "Par mums — Armands Liede",
   description: "Jumtu ekspertīžu birojs un Armands Liede: jumiķa amata meistars, inženieris, Latvijas Jumiķu apvienības un IFD valdes loceklis. Pieredze kopš 1989. gada.",
   main: aboutMain, jsonld: { "@context": "https://schema.org", "@graph": [PERSON, ORG] },
-}));
+});
 
-write("padomi/index.html", page({
+writePage("padomi/index.html", {
   lvPath: "padomi/", title: "Padomi un video",
   description: "Īsi izglītojoši video par jumtiem, fasādēm un hidroizolāciju: noplūžu cēloņi, pārbaude pirms ēkas iegādes, jumta mezgli un droša piekļuve jumtam.",
   main: padomiMain, jsonld: videosJsonLd(),
-}));
+});
 
-write("sertifikati/index.html", page({
-  lvPath: "sertifikati/", ruPath: "ru/sertifikaty/", title: "Kvalifikācija un sertifikāti",
+writePage("sertifikati/index.html", {
+  lvPath: "sertifikati/", title: "Kvalifikācija un sertifikāti",
   description: "Jumiķa amata meistara diploms Nr. 3928, inženiera diploms, būvspeciālista sertifikāts Nr. 15-1/1-13/3 (BIS), darbs Latvijas Jumiķu apvienības un IFD valdēs.",
   main: certsMain,
-}));
+});
 
 // ---------------------------------------------------------------- Kontakti, juridiskās lapas un 404
 // Šo lapu saturs (starp galveni un kājeni) glabājas mapē tools/content; galvene, kājene, fonti un skripti nāk no page(), tāpat kā citām lapām.
@@ -876,38 +915,46 @@ const KONTAKTI_TOP = (quickForm) => `<section class="kontakti-top"> <div class="
   + ` <section class="kontakti-second"> <div class="container"> <div class="k-card k-quick"> <h2>Ātra saziņa</h2> ${quickForm} </div> </div> </section>`;
 const KONTAKTI_DESC ="Pieteikt jumta vai ēkas tehnisko apsekošanu, būvuzraudzību, noplūžu pārbaudi, projektu izvērtēšanu, konsultāciju vai apmācības.";
 
-write("kontakti/index.html", page({
-  lvPath: "kontakti/", ruPath: "ru/kontakty/", title: "Kontakti", description: KONTAKTI_DESC,
+writePage("kontakti/index.html", {
+  lvPath: "kontakti/", title: "Kontakti", description: KONTAKTI_DESC,
   main: () => KONTAKTI_TOP(content("kontakti-quick-form.html")) + " " + content("kontakti-request.html"),
   jsonld: ldOf("kontakti"), extraHead: `<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261124a">`,
-}));
+});
 
-write("privatuma-politika/index.html", page({
-  lvPath: "privatuma-politika/", ruPath: "ru/politika-konfidencialnosti/", title: "Privātuma politika",
+writePage("privatuma-politika/index.html", {
+  lvPath: "privatuma-politika/", title: "Privātuma politika",
   description: "Jumtu ekspertīžu biroja privātuma politikas teksts saziņai, konsultāciju pieteikumiem un failu apstrādei.",
   main: () => content("privatuma-politika.html"), jsonld: ldOf("privatuma-politika"),
-}));
+});
 
-write("juridiska-informacija/index.html", page({
-  lvPath: "juridiska-informacija/", ruPath: "ru/yuridicheskaya-informaciya/", title: "Juridiskā informācija",
+writePage("juridiska-informacija/index.html", {
+  lvPath: "juridiska-informacija/", title: "Juridiskā informācija",
   description: "Jumtu ekspertīžu biroja juridiskā un kontaktinformācija.",
   main: () => content("juridiska-informacija.html"), jsonld: ldOf("juridiska-informacija"),
-}));
+});
 
-write("404.html", page({
+writePage("404.html", {
   lvPath: "", title: "Lapa nav atrasta | Jumtu ekspertīžu birojs", description: "Pieprasītā lapa nav atrasta.",
   main: () => content("404.html"), noindex: true,
-}));
+});
 
 // ---------------------------------------------------------------- Sitemap
 const lvUrls = ["", "pakalpojumi/", ...SERVICES.map((s) => `pakalpojumi/${s.slug}/`), "objekti/", "padomi/", "sertifikati/", "par-mums/", "kontakti/", "privatuma-politika/", "juridiska-informacija/"];
-const ruUrls = ["ru", "ru/uslugi", "ru/uslugi/obsledovanie-kryshi", "ru/uslugi/stroitelnyy-nadzor", "ru/uslugi/proverka-gidroizolyatsii", "ru/uslugi/analiz-proekta", "ru/uslugi/konsultatsii", "ru/obekty", "ru/sertifikaty", "ru/o-nas", "ru/kontakty", "ru/politika-konfidencialnosti", "ru/yuridicheskaya-informaciya"];
-write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...lvUrls, ...ruUrls].map((u) => `<url><loc>${SITE}/${u}</loc></url>`).join("")}</urlset>`);
+write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...lvUrls, ...enPages].map((u) => `<url><loc>${SITE}/${u}</loc></url>`).join("")}</urlset>`);
+
+// Trūkstošie tulkojumi: būvēšana apstājas (katalogs tools/i18n/en.json)
+if (EN.missing.size) {
+  fs.writeFileSync(path.join(ROOT, "tools/i18n/missing.json"), JSON.stringify([...EN.missing], null, 1) + "\n");
+  console.error(`\n${EN.missing.size} teksti bez angļu tulkojuma: sk. tools/i18n/missing.json`);
+  process.exitCode = 1;
+} else if (fs.existsSync(path.join(ROOT, "tools/i18n/missing.json"))) fs.unlinkSync(path.join(ROOT, "tools/i18n/missing.json"));
+const unused = Object.keys(EN_DICT).filter((k) => !EN.used.has(k));
+if (unused.length) console.log(`${unused.length} neizmantoti tulkojumi katalogā (var dzēst)`);
 
 // ---------------------------------------------------------------- Aktīvā sadaļa izvēlnē
 function sectionOf(rp) {
   const parts = rp.replace(/\\/g, "/").replace(/index\.html$/, "").split("/").filter(Boolean);
-  if (parts[0] === "ru") return "ru/" + (parts[1] || "");
+  if (parts[0] === "en") return "en/" + (parts[1] || "");
   return parts[0] || "";
 }
 function markActiveNav(rp) {
