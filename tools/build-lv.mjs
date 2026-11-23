@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://www.jumtueksperti.lv";
-const CSS = "_astro/index.ekhXjmBN.css?v=20261117";
-const JEB_CSS = "assets/css/jeb.css?v=20261117q";
+const CSS = "_astro/index.ekhXjmBN.css?v=20261124b";
+const JEB_CSS = "assets/css/jeb.css?v=20261124c";
 const OG_IMAGE = SITE + "/assets/og-image.jpg";
 const CALL_BAR = `<a class="mobile-call-bar" href="tel:+37129268323"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span>Zvanīt +371 29268323</span></a>`;
 const PHONE = "+371 29268323";
@@ -561,9 +561,9 @@ function makeLinks(depth) {
 }
 
 // Izvēlne: atver/aizver ar animāciju, Escape un klikšķis ārpusē aizver, fokuss atgriežas pogā.
-const MENU_SCRIPT = `<script type="module" data-jeb-menu>const t=document.querySelector(".menu-toggle"),n=document.querySelector("#primary-nav");if(t&&n){const reduce=matchMedia("(prefers-reduced-motion: reduce)");const close=(focus)=>{if(t.getAttribute("aria-expanded")!=="true")return;t.setAttribute("aria-expanded","false");if(reduce.matches){n.classList.remove("is-open")}else{n.classList.add("is-closing");setTimeout(()=>n.classList.remove("is-open","is-closing"),160)}if(focus)t.focus()};t.addEventListener("click",()=>{if(t.getAttribute("aria-expanded")==="true"){close(false);return}n.classList.remove("is-closing");t.setAttribute("aria-expanded","true");n.classList.add("is-open")});document.addEventListener("keydown",e=>{if(e.key==="Escape")close(true)});document.addEventListener("click",e=>{if(!n.contains(e.target)&&!t.contains(e.target))close(false)});n.addEventListener("click",e=>{if(e.target.closest("a"))close(false)})}const a=Array.from(document.querySelectorAll("[data-lang-link]"));window.location.hash&&a.forEach(e=>{e.href=\`\${e.pathname}\${window.location.hash}\`});</script>`;
+const MENU_SCRIPT = `<script type="module" data-jeb-menu>const t=document.querySelector(".menu-toggle"),n=document.querySelector("#primary-nav");if(t&&n){const reduce=matchMedia("(prefers-reduced-motion: reduce)");const close=(focus)=>{if(t.getAttribute("aria-expanded")!=="true")return;t.setAttribute("aria-expanded","false");if(reduce.matches){n.classList.remove("is-open")}else{n.classList.add("is-closing");setTimeout(()=>n.classList.remove("is-open","is-closing"),160)}if(focus)t.focus()};t.addEventListener("click",()=>{if(t.getAttribute("aria-expanded")==="true"){close(false);return}n.classList.remove("is-closing");t.setAttribute("aria-expanded","true");n.classList.add("is-open")});document.addEventListener("keydown",e=>{if(e.key==="Escape")close(true)});document.addEventListener("click",e=>{if(!n.contains(e.target)&&!t.contains(e.target))close(false)});n.addEventListener("click",e=>{if(e.target.closest("a"))close(false)})}const cur=n&&n.querySelector(":scope>a[aria-current=page]");if(cur){const wide=matchMedia("(min-width:1280px)"),still=matchMedia("(prefers-reduced-motion: reduce)");const reset=()=>{cur.classList.remove("nu-moving");cur.style.removeProperty("--nu-x");cur.style.removeProperty("--nu-s")};addEventListener("pageshow",e=>{if(e.persisted)reset()});n.querySelectorAll(":scope>a:not(.nav-cta)").forEach(l=>l.addEventListener("click",e=>{if(l===cur||!wide.matches||still.matches||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();const a=cur.getBoundingClientRect(),b=l.getBoundingClientRect();cur.style.setProperty("--nu-x",(b.left-a.left)+"px");cur.style.setProperty("--nu-s",b.width/a.width);cur.classList.add("nu-moving");setTimeout(()=>{location.href=l.href},260)}))}const a=Array.from(document.querySelectorAll("[data-lang-link]"));window.location.hash&&a.forEach(e=>{e.href=\`\${e.pathname}\${window.location.hash}\`});</script>`;
 // Sadaļas parādās ritinot (īss pacēlums + izgaismošana, saraksta elementi pa vienam). Ja kustība samazināta vai nav JS, viss redzams uzreiz.
-const REVEAL_SCRIPT = `<script type="module" data-jeb-reveal>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&"IntersectionObserver"in window){const sel=".section .section-header,.service-list>li,.object-mini-grid>*,.process-grid>article,.supervision-ledger>article,.supervision-result-grid>article,.supervision-checkpoint-list>article,.supervision-related-grid>article,.object-card,.certificate-card,.experience-grid>*,.profile-main>section,.org-card,.short-card,.object-group,.cta-inner,.contact-side>.panel,.request-form-shell";const els=[...document.querySelectorAll(sel)].filter(e=>e.getBoundingClientRect().top>innerHeight*.9);const seen=new Set();const rowOf=t=>els.filter(e=>!seen.has(e)&&e.parentElement===t.parentElement&&Math.abs(e.getBoundingClientRect().top-t.getBoundingClientRect().top)<8);const show=t=>{if(seen.has(t))return;const row=rowOf(t);row.forEach(r=>{seen.add(r);io.unobserve(r)});const im=row.flatMap(r=>[...r.querySelectorAll("img")]).filter(i=>!i.complete);let done=false;const go=()=>{if(done)return;done=true;row.forEach(r=>r.classList.add("is-in"))};if(!im.length){go();return}Promise.all(im.map(i=>i.decode().catch(()=>{}))).then(go);setTimeout(go,1500)};const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)show(en.target)}),{rootMargin:"0px 0px -10% 0px"});els.forEach(e=>{e.classList.add("reveal");io.observe(e)})}</script>`;
+const REVEAL_SCRIPT = `<script type="module" data-jeb-reveal>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&"IntersectionObserver"in window){const sel=".section .section-header,.service-list>li,.object-mini-grid>*,.process-grid>article,.supervision-ledger>article,.supervision-result-grid>article,.supervision-checkpoint-list>article,.supervision-related-grid>article,.object-card,.certificate-card,.experience-grid>*,.profile-main>section,.org-card,.short-card,.object-group,.cta-inner,.contact-side>.panel,.request-form-shell,.k-quick";const els=[...document.querySelectorAll(sel)].filter(e=>e.getBoundingClientRect().top>innerHeight*.9);const seen=new Set();const rowOf=t=>els.filter(e=>!seen.has(e)&&e.parentElement===t.parentElement&&Math.abs(e.getBoundingClientRect().top-t.getBoundingClientRect().top)<8);const show=t=>{if(seen.has(t))return;const row=rowOf(t);row.forEach(r=>{seen.add(r);io.unobserve(r)});const im=row.flatMap(r=>[...r.querySelectorAll("img")]).filter(i=>!i.complete);let done=false;const go=()=>{if(done)return;done=true;row.forEach(r=>r.classList.add("is-in"))};if(!im.length){go();return}Promise.all(im.map(i=>i.decode().catch(()=>{}))).then(go);setTimeout(go,1500)};const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)show(en.target)}),{rootMargin:"0px 0px -10% 0px"});els.forEach(e=>{e.classList.add("reveal");io.observe(e)})}</script>`;
 const HASH_SCRIPT = `<script type="module">const e=()=>{if(!window.location.hash)return;const t=document.querySelector(window.location.hash);(t?.querySelector("h1, h2")??t)?.scrollIntoView({block:"start"})};document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e,{once:!0}):e();window.addEventListener("load",e,{once:!0});window.setTimeout(e,300);</script>`;
 
 const FOOTER_TEXT = "Jumtu un ēku tehniskā apsekošana, būvuzraudzība, tehniskie risinājumi un apmācības. Praktiskā pieredze kopš 1989. gada.";
@@ -583,13 +583,13 @@ function footer(L) {
 }
 
 // ruPath = RU lapa ar tādu pašu saturu (hreflang); ruSwitch = kur ved RU poga, ja tādas lapas nav.
-function page({ lvPath, ruPath = null, ruSwitch = "ru/", title, description, bodyClass = "", main, jsonld = null, extraHead = "" }) {
+function page({ lvPath, ruPath = null, ruSwitch = "ru/", title, description, bodyClass = "", main, jsonld = null, extraHead = "", noindex = false }) {
   const depth = lvPath ? lvPath.split("/").filter(Boolean).length : 0;
   const L = makeLinks(depth);
   const url = SITE + "/" + lvPath;
   const ruUrl = ruPath ? SITE + "/" + ruPath.replace(/\/$/, "") : null;
   const fullTitle = lvPath ? `${title} | Jumtu ekspertīžu birojs` : title;
-  const html = `<!DOCTYPE html><html lang="lv"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(fullTitle)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${url}"><link rel="alternate" hreflang="lv" href="${url}">${ruUrl ? `<link rel="alternate" hreflang="ru" href="${ruUrl}">` : ""}<link rel="alternate" hreflang="x-default" href="${url}"><link rel="icon" type="image/png" href="${L.asset("favicon.png")}"><link rel="apple-touch-icon" href="${L.asset("apple-touch-icon.png")}"><meta property="og:title" content="${esc(fullTitle)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${url}"><meta property="og:locale" content="lv_LV"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:image" content="${OG_IMAGE}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Jumtu ekspertīžu birojs — jumtu un ēku tehniskā apsekošana"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#c94b2d"><link rel="preload" href="${L.asset("_astro/fonts/open-sans-latin-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${L.asset(CSS)}"><link rel="stylesheet" href="${L.asset(JEB_CSS)}"><link rel="expect" href="#site-footer" blocking="render">${extraHead}${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ""}</head> <body class="${bodyClass}"> ${header(L, lvPath, ruPath || ruSwitch)} <main id="main"> ${stripEyebrows(main(L))} </main> ${footer(L)} ${CALL_BAR} </body> </html>`;
+  const html = `<!DOCTYPE html><html lang="lv"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(fullTitle)}</title><meta name="description" content="${esc(description)}">${noindex ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${url}"><link rel="alternate" hreflang="lv" href="${url}">${ruUrl ? `<link rel="alternate" hreflang="ru" href="${ruUrl}">` : ""}<link rel="alternate" hreflang="x-default" href="${url}">`}<link rel="icon" type="image/png" href="${L.asset("favicon.png")}"><link rel="apple-touch-icon" href="${L.asset("apple-touch-icon.png")}"><meta property="og:title" content="${esc(fullTitle)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Jumtu ekspertīžu birojs">${noindex ? "" : `<meta property="og:url" content="${url}">`}<meta property="og:locale" content="lv_LV"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:image" content="${OG_IMAGE}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Jumtu ekspertīžu birojs — jumtu un ēku tehniskā apsekošana"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#c94b2d"><link rel="preload" href="${L.asset("_astro/fonts/open-sans-latin-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin><link rel="preload" href="${L.asset("_astro/fonts/open-sans-latin-ext-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${L.asset(CSS)}"><link rel="stylesheet" href="${L.asset(JEB_CSS)}"><link rel="expect" href="#site-footer" blocking="render">${extraHead}${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ""}</head> <body class="${bodyClass}"> ${header(L, lvPath, ruPath || ruSwitch)} <main id="main"> ${stripEyebrows(main(L))} </main> ${footer(L)} ${CALL_BAR} </body> </html>`;
   return html;
 }
 
@@ -853,63 +853,10 @@ write("sertifikati/index.html", page({
   main: certsMain,
 }));
 
-// ---------------------------------------------------------------- Esošo lapu galvene, kājene un apraksti
-function patchExisting(rp, extra = []) {
-  const file = path.join(ROOT, rp);
-  let html = fs.readFileSync(file, "utf8");
-  const depth = rp.split("/").length - 1;
-  const L = makeLinks(depth);
-  const before = html;
-  html = html.replace(/(<img class="footer-logo"[^>]*>\s*<p>)[^<]*(<\/p>)/, `$1${FOOTER_TEXT}$2`);
-  html = html.replace(/(<h2>Pakalpojumi<\/h2>\s*<ul>)[\s\S]*?(<\/ul>)/, `$1 ${footerServices(L.to)} $2`);
-  html = html.replace(/(<a class="nav-cta"[^>]*>)Pieteikt konsultāciju(<\/a>)/, "$1Pieteikt pakalpojumu$2");
-  for (const [from, to] of extra) html = html.split(from).join(to);
-  html = html.split("Lizuma iela 5I").join("Lizuma iela 5J");
-  if (!html.includes("padomi/index.html")) html = html.replace(/(<a href="([^"]*)objekti\/index\.html"[^>]*>Objekti<\/a>)/, '$1<a href="$2padomi/index.html">Padomi un video</a>');
-  html = html.replace(/(data-key="([a-z-]+)" required><span class="choice-body"><span class="choice-icon)[^"]*(" aria-hidden="true">)<svg[\s\S]*?<\/svg>/g, (m, a, key, b) => FORM_ICON_KEYS[key] ? `${a} is-illus${b}<svg viewBox="0 0 64 64">${ILLUS[FORM_ICON_KEYS[key]]}</svg>` : m);
-  if (rp === "kontakti/index.html") {
-    // Lapas augšdaļa (izvēlētais dizains C): virsraksts, saziņas un juridiskā kartīte pa kreisi, biroja karte pa labi,
-    // zem tām pakalpojuma pieteikšana un esošā īsā saziņas forma. Viss starp <main> un pieteikuma formu tiek ģenerēts no jauna.
-    {
-      const mainOpen = html.indexOf('<main id="main">');
-      const reqStart = html.indexOf('<section class="section tight consultation-anchor"');
-      if (mainOpen > -1 && reqStart > -1) {
-        const region = html.slice(mainOpen + '<main id="main">'.length, reqStart);
-        const fs0 = region.indexOf('<form class="contact-form quick-form"');
-        const fe = region.indexOf("</script>", region.indexOf("</form>", fs0)) + "</script>".length;
-        if (fs0 > -1 && fe > "</script>".length) {
-          const quickForm = region.slice(fs0, fe).replace('<button class="button secondary" type="submit">Nosūtīt īsu ziņu</button>', '<button class="button dark" type="submit">Nosūtīt ziņu</button>');
-          html = html.slice(0, mainOpen) + '<main id="main"> ' + KONTAKTI_TOP(quickForm) + " " + html.slice(reqStart);
-        }
-      }
-    }
-  }
-  html = html.replace(/<section class="contact-hero">[\s\S]*?<\/section>/, '<h1 class="sr-only">Kontakti</h1>');
-  html = html.split(`<source media="(max-width: 560px)" srcset="${L.asset("assets/brand/jeb-logo-mark.png")}"> `).join("");
-  html = html.split("jumtu un ēku tehniskā ekspertīze").join("jumtu un ēku tehniskā apsekošana");
-  // Kopīgais dizaina slānis, izvēlne, parādīšanās un attēlu izmēri arī rokām veidotajās lapās
-  html = html.replace(/_astro\/index\.ekhXjmBN\.css\?v=[^"]*/g, CSS);
-  html = html.replace(/assets\/forms\/pieteikums\.(css|js)\?v=[^"]*/g, "assets/forms/pieteikums.$1?v=20261117");
-  if (!html.includes("assets/css/jeb.css")) html = html.replace(/(<link rel="stylesheet" href="[^"]*_astro\/index\.ekhXjmBN\.css[^"]*">)/, `$1<link rel="stylesheet" href="${L.asset(JEB_CSS)}">`);
-  else html = html.replace(/assets\/css\/jeb\.css\?v=[^"]*/g, JEB_CSS);
-  html = html.replace(/<script type="module"(?: data-jeb-menu)?>const t=document\.querySelector\("\.menu-toggle"\)[\s\S]*?<\/script>/, () => MENU_SCRIPT);
-  html = html.replace(/\s*<script type="module" data-jeb-reveal>[\s\S]*?<\/script>/, "");
-  html = html.replace(/(<\/footer>[\s\S]*?)(<\/body>)/, (m, a, b) => `${a.replace(/\s*$/, "")} ${REVEAL_SCRIPT} ${b}`);
-  html = stripEyebrows(html);
-  html = html.split('assets/brand/jeb-logo-full.png" alt=').join('assets/img/jeb-logo-full.webp" alt=');
-  html = html.replace('<footer class="site-footer">', '<footer class="site-footer" id="site-footer">');
-  if (!html.includes('rel="expect"')) html = html.replace(/(<link rel="stylesheet" href="[^"]*assets\/css\/jeb\.css[^"]*">)/, '$1<link rel="expect" href="#site-footer" blocking="render">');
-  html = html.replace('<script>(function(){const messages', '<script type="module">(function(){const messages');
-  html = html.replace(/(<img class="(?:brand|footer)-logo" src="[^"]*jeb-logo-full\.png" alt="[^"]*")>/g, '$1 width="403" height="300">');
-  html = html.replace('src="../assets/maps/office-route-map.webp" alt="Karte: maršruts no Brīvības gatves pa Lizuma ielu līdz birojam Lizuma ielā 5J, Rīgā" loading="lazy"', 'src="../assets/maps/office-route-map.webp" alt="Karte: maršruts no Brīvības gatves pa Lizuma ielu līdz birojam Lizuma ielā 5J, Rīgā" loading="eager"');
-  if (html !== before) {
-    fs.writeFileSync(file, html, "utf8");
-    console.log("patched", rp);
-  }
-}
-
-const COMPANY_SECTION = `<section class="section about-company-section" id="uznemuma-dati"> <div class="container about-company-layout"> <div class="about-company-copy"> <p class="eyebrow">Uzņēmuma dati</p> <h2>Juridiskā informācija</h2> <h3>&quot;Jumtu ekspertīžu birojs&quot; SIA</h3> <p>Uzņēmuma dati sadarbībai, dokumentu pārbaudei un oficiālai saziņai.</p> </div> <dl class="about-company-table"> <div> <dt>Reģistrācijas numurs</dt> <dd>40003733048</dd> </div><div> <dt>PVN numurs</dt> <dd>LV40003733048</dd> </div><div> <dt>BIS reģistrācija</dt> <dd>12304</dd> </div><div> <dt>Juridiskā adrese</dt> <dd>${ADDRESS}</dd> </div> </dl> </div> </section> `;
-const COMPANY_CARD = `<div class="panel contact-company-card" id="uznemuma-dati"> <h2>Juridiskā informācija</h2> <dl class="company-list"> <div><dt>Uzņēmums</dt><dd>&quot;Jumtu ekspertīžu birojs&quot; SIA</dd></div> <div><dt>Reģistrācijas numurs</dt><dd>40003733048</dd></div> <div><dt>PVN numurs</dt><dd>LV40003733048</dd></div> <div><dt>BIS reģistrācija</dt><dd>12304</dd></div> <div><dt>Juridiskā adrese</dt><dd>${ADDRESS}</dd></div> </dl> </div>`;
+// ---------------------------------------------------------------- Kontakti, juridiskās lapas un 404
+// Šo lapu saturs (starp galveni un kājeni) glabājas mapē tools/content; galvene, kājene, fonti un skripti nāk no page(), tāpat kā citām lapām.
+const content = (name) => fs.readFileSync(path.join(ROOT, "tools/content", name), "utf8").trim();
+const ldOf = (name) => JSON.parse(content(name + ".ld.json"));
 const MAPS_HREF = "https://www.google.com/maps/dir/?api=1&destination=Lizuma%20iela%205J%2C%20R%C4%ABga%2C%20LV-1006";
 const MAP_SRC = "../assets/maps/office-route-map.webp";
 const MAP_ALT = "Karte: maršruts no Brīvības gatves pa Lizuma ielu līdz birojam Lizuma ielā 5J, Rīgā";
@@ -928,14 +875,29 @@ const KONTAKTI_TOP = (quickForm) => `<section class="kontakti-top"> <div class="
   + ` </div> <figure class="k-map" id="birojs"> <figcaption class="k-map-head"> <span class="k-map-place"><span class="k-ico">${ICO.pin}</span><span><span class="k-small">Birojs</span><strong>${ADDRESS}</strong><span class="k-hint">No Brīvības gatves nogriezieties Lizuma ielā.</span></span></span> <a class="button secondary k-maps" href="${MAPS_HREF}" target="_blank" rel="noopener noreferrer">${ICO.out}Google Maps</a> </figcaption> <a class="k-map-full" href="${MAP_SRC}" target="_blank" rel="noopener" aria-label="Atvērt karti pilnā izmērā"><img src="${MAP_SRC}" width="2000" height="1333" alt="${MAP_ALT}" fetchpriority="high" decoding="async"></a> </figure> </div> </div> </section>`
   + ` <section class="kontakti-second"> <div class="container"> <div class="k-card k-quick"> <h2>Ātra saziņa</h2> ${quickForm} </div> </div> </section>`;
 const KONTAKTI_DESC ="Pieteikt jumta vai ēkas tehnisko apsekošanu, būvuzraudzību, noplūžu pārbaudi, projektu izvērtēšanu, konsultāciju vai apmācības.";
-patchExisting("kontakti/index.html", [
-  ["Sazinieties par jumtu ekspertīzi, būvuzraudzību, hidroizolācijas pārbaudi vai tehnisku konsultāciju.", KONTAKTI_DESC],
-  ["Sazinieties par jumta apsekošanu, hidroizolācijas pārbaudi, būvuzraudzību, projektu analīzi vai tehnisku konsultāciju.", "Sazinieties par jumta vai ēkas tehnisko apsekošanu, būvuzraudzību, noplūžu pārbaudi, projektu izvērtēšanu, konsultācijām vai apmācībām."],
-  ['<a class="button primary" href="../kontakti/index.html#konsultacijas">Nosūtīt pieprasījumu</a>', '<a class="button primary" href="../kontakti/index.html#konsultacijas">Pieteikt pakalpojumu</a>'],
-]);
-patchExisting("privatuma-politika/index.html");
-patchExisting("juridiska-informacija/index.html");
-patchExisting("404.html");
+
+write("kontakti/index.html", page({
+  lvPath: "kontakti/", ruPath: "ru/kontakty/", title: "Kontakti", description: KONTAKTI_DESC,
+  main: () => KONTAKTI_TOP(content("kontakti-quick-form.html")) + " " + content("kontakti-request.html"),
+  jsonld: ldOf("kontakti"), extraHead: `<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261124a">`,
+}));
+
+write("privatuma-politika/index.html", page({
+  lvPath: "privatuma-politika/", ruPath: "ru/politika-konfidencialnosti/", title: "Privātuma politika",
+  description: "Jumtu ekspertīžu biroja privātuma politikas teksts saziņai, konsultāciju pieteikumiem un failu apstrādei.",
+  main: () => content("privatuma-politika.html"), jsonld: ldOf("privatuma-politika"),
+}));
+
+write("juridiska-informacija/index.html", page({
+  lvPath: "juridiska-informacija/", ruPath: "ru/yuridicheskaya-informaciya/", title: "Juridiskā informācija",
+  description: "Jumtu ekspertīžu biroja juridiskā un kontaktinformācija.",
+  main: () => content("juridiska-informacija.html"), jsonld: ldOf("juridiska-informacija"),
+}));
+
+write("404.html", page({
+  lvPath: "", title: "Lapa nav atrasta | Jumtu ekspertīžu birojs", description: "Pieprasītā lapa nav atrasta.",
+  main: () => content("404.html"), noindex: true,
+}));
 
 // ---------------------------------------------------------------- Sitemap
 const lvUrls = ["", "pakalpojumi/", ...SERVICES.map((s) => `pakalpojumi/${s.slug}/`), "objekti/", "padomi/", "sertifikati/", "par-mums/", "kontakti/", "privatuma-politika/", "juridiska-informacija/"];

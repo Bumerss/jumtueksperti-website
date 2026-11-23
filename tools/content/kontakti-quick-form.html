@@ -1,0 +1,29 @@
+<form class="contact-form quick-form" data-quick-form data-locale="lv" novalidate> <div class="form-status" data-quick-status aria-live="polite"></div> <input type="hidden" name="locale" value="lv"> <label> <span>Vārds *</span> <input name="name" required minlength="2" autocomplete="name"> </label> <label> <span>E-pasts *</span> <input type="email" name="email" required autocomplete="email"> </label> <label> <span>Tālrunis</span> <input name="phone" autocomplete="tel"> </label> <label> <span>Ziņa *</span> <textarea name="message" rows="4" required minlength="10"></textarea> </label> <label class="checkbox-field"> <input type="checkbox" name="consent" required> <span>Piekrītu, ka mani dati tiek izmantoti saziņai par pieprasījumu.</span> </label> <input class="honeypot" name="website" tabindex="-1" autocomplete="off"> <button class="button dark" type="submit">Nosūtīt ziņu</button> </form> <script type="module">(function(){const messages = {"required":"Lūdzu aizpildiet obligātos laukus.","success":"Ziņa saņemta. Mēs sazināsimies pēc iespējas drīz.","error":"Ziņu neizdevās nosūtīt. Lūdzu sazinieties pa e-pastu vai tālruni."};
+
+  const quickForm = document.querySelector("[data-quick-form]");
+  const quickStatus = document.querySelector("[data-quick-status]");
+
+  quickForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    quickStatus?.classList.remove("error", "success");
+    if (!quickForm.checkValidity()) {
+      quickStatus.textContent = messages.required;
+      quickStatus?.classList.add("error");
+      quickForm.reportValidity();
+      return;
+    }
+    try {
+      const formData = new FormData(quickForm);
+      formData.set("pageUrl", window.location.href);
+      const response = await fetch("/api/contact", { method: "POST", body: formData });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) throw new Error("Request failed");
+      quickStatus.textContent = payload.message || messages.success;
+      quickStatus?.classList.add("success");
+      quickForm.reset();
+    } catch {
+      quickStatus.textContent = messages.error;
+      quickStatus?.classList.add("error");
+    }
+  });
+})();</script>

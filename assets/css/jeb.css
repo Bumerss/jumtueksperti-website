@@ -3,9 +3,13 @@
    Akcenta krāsa (--color-roof) tikai galvenajām darbības pogām. */
 
 /* ---------------------------------------------------------------- Pamati */
-html{scroll-padding-top:110px}
+/* Rezerves fonts ar Open Sans izmēriem: kamēr Open Sans ielādējas, teksts neizmaina izmēru */
+@font-face{font-family:"Open Sans Fallback";font-weight:300 550;src:local("Arial");ascent-override:101.65%;descent-override:27.86%;line-gap-override:0%;size-adjust:105.22%}
+@font-face{font-family:"Open Sans Fallback";font-weight:551 900;src:local("Arial Bold"),local("Arial-BoldMT");ascent-override:101.65%;descent-override:27.86%;line-gap-override:0%;size-adjust:105.22%}
+html{scroll-padding-top:110px;scrollbar-gutter:stable}
 img{background-color:var(--color-tint)}
 .brand-logo,.footer-logo,.org-logo,.bis-logo,.certificate-preview img{background-color:transparent}
+.brand-logo{aspect-ratio:403/300}
 .footer-logo{height:auto}
 .hero-home,.cta-band,.site-footer,.profile-card,.profile-aside{--focus:#8fd3e0}
 .skip-link{border-radius:var(--radius);box-shadow:var(--shadow-md);font-weight:700}
@@ -22,20 +26,22 @@ img{background-color:var(--color-tint)}
 ::view-transition-old(root){animation:vt-out .18s var(--ease-in) both}
 ::view-transition-new(root){animation:vt-in .32s var(--ease-out) both}
 @keyframes vt-out{to{opacity:0}}
-@keyframes vt-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes vt-in{from{opacity:0}}
 
 /* Sadaļu parādīšanās ritinot (klasi pievieno skripts, bez JS viss redzams) */
 .reveal{opacity:0}
 .reveal.is-in{opacity:1;transition:opacity 1.2s cubic-bezier(.25,.1,.25,1)}
 
-/* Sākumlapas ievads: viens saskaņots ielādes brīdis */
-.hero-home .hero-copy{animation:hero-in 1.2s cubic-bezier(.25,.1,.25,1) both}
-@keyframes hero-in{from{opacity:0}}
-
 /* ---------------------------------------------------------------- Galvene un izvēlne */
 .primary-nav>a,.language-switcher a{position:relative}
 .primary-nav>a:after,.language-switcher a:after{content:"";position:absolute;inset:-11px -6px}
-.primary-nav>a[aria-current="page"]{text-decoration-color:var(--color-steel)}
+/* Aktīvā sadaļa: tumšāks teksts; telefonā/planšetē (izvēlnes sarakstā) oranža pasvītra, datorā svītra zem vārda (sk. zemāk) */
+.primary-nav>a[aria-current="page"]{color:var(--color-text);text-decoration:underline 3px var(--color-roof);text-underline-offset:6px}
+/* Aktīvās sadaļas svītra: klikšķot uz citas sadaļas, izvēlnes skripts to aizslidina līdz jaunajai (--nu-x, --nu-s) */
+@media(min-width:1280px){
+  .primary-nav>a[aria-current="page"]{text-decoration:none;position:relative}
+  .primary-nav>a[aria-current="page"]::before{content:"";position:absolute;left:0;right:0;top:auto;bottom:-9px;height:3px;border-radius:2px;background:var(--color-roof);pointer-events:none;transform-origin:left center;transform:translateX(var(--nu-x,0)) scaleX(var(--nu-s,1));transition:transform .26s cubic-bezier(.65,0,.35,1)}
+}
 .menu-toggle span:not(.sr-only){transition:transform .2s var(--ease-out),opacity .15s var(--ease-out)}
 .menu-toggle[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
 .menu-toggle[aria-expanded="true"] span:nth-child(2){opacity:0}
@@ -265,6 +271,9 @@ a.object-mini:hover{border-color:#b9c0bf;box-shadow:var(--shadow-sm)}
 
 /* ---------------------------------------------------------------- Kontakti (dizains C) */
 .kontakti-top{padding:48px 0 24px}
+/* Kontaktos viss ir pirmajā ekrānā, tāpēc kartītes un karte parādās tāpat kā citu lapu sadaļas (1,2 s izgaismošana) */
+.kontakti-grid{animation:fade-in 1.2s cubic-bezier(.25,.1,.25,1) both}
+@keyframes fade-in{from{opacity:0}}
 .kontakti-title{margin:0 0 28px;font-size:var(--fs-3xl);line-height:1.05}
 .kontakti-grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:stretch}
 .kontakti-col{display:flex;flex-direction:column;gap:16px}
@@ -305,15 +314,15 @@ a.object-mini:hover{border-color:#b9c0bf;box-shadow:var(--shadow-sm)}
 .k-map-full{display:block;border-top:1px solid var(--color-line);cursor:zoom-in}
 .k-map img{display:block;width:100%;height:auto;aspect-ratio:3/2;background:#f3f0e9}
 .kontakti-second{padding:8px 0 56px}
-.kontakti-second-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
-.k-request{display:flex;flex-direction:column;gap:16px;padding:32px 36px;background:var(--color-steel);border-color:var(--color-steel);color:#fff}
-.k-request h2{color:#fff}
-.k-services{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
-.k-services a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:var(--fs-sm);font-weight:600;text-decoration:none;transition:background-color .15s var(--ease-out)}
-.k-services a:hover{background:rgba(255,255,255,.2)}
-.k-request .button{align-self:flex-start;margin-top:auto}
-.k-request h2,.k-quick h2{margin:0 0 8px;font-size:var(--fs-xl)}
-.k-request p{margin:0;color:rgba(255,255,255,.82);line-height:1.6}
+
+
+
+
+
+
+
+.k-quick h2{margin:0 0 8px;font-size:var(--fs-xl)}
+
 .k-quick{padding:32px 36px}
 .k-quick .quick-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 18px;margin-top:16px;padding-top:0;border-top:0}
 .k-quick .form-status:empty{display:none}
@@ -324,8 +333,8 @@ a.object-mini:hover{border-color:#b9c0bf;box-shadow:var(--shadow-sm)}
 @media(max-width:900px){
   .kontakti-top{padding-top:28px}
   .kontakti-title{font-size:var(--fs-2xl);margin-bottom:18px}
-  .kontakti-grid,.kontakti-second-grid{grid-template-columns:1fr}
-  .k-request{padding:24px}
+  .kontakti-grid{grid-template-columns:1fr}
+  
   .k-map{order:-1}
   .k-quick{padding:24px}
   .k-quick .quick-form{grid-template-columns:1fr}
