@@ -579,7 +579,7 @@
  "Google Maps": "Google Maps",
  "Atvērt karti pilnā izmērā": "Open the map in full size",
  "Karte: maršruts no Brīvības gatves pa Lizuma ielu līdz birojam Lizuma ielā 5J, Rīgā": "Map: route from Brīvības gatve along Lizuma iela to the office at Lizuma iela 5J, Riga",
- "Ātra saziņa": "Quick message",
+ "Tikai jautājums? Uzrakstiet īsu ziņu": "Just a question? Send us a short message",
  "Vārds *": "Name *",
  "E-pasts *": "E-mail *",
  "Ziņa *": "Message *",
@@ -737,5 +737,6 @@
  "Pieprasītā lapa nav atrasta.": "The requested page was not found.",
  "Lapa nav atrasta": "Page not found",
  "Pieprasītā sadaļa nav pieejama. Atgriezieties sākumā vai izmantojiet kontaktu formu.": "The requested section is not available. Go back to the home page or use the contact form.",
- "Uz sākumu": "Go to home page"
+ "Uz sākumu": "Go to home page",
+ "Pieslēgties": "Log in"
 }

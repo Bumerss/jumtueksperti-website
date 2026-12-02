@@ -56,6 +56,12 @@ img{background-color:var(--color-tint)}
 @keyframes menu-out{to{opacity:0;transform:translateY(-6px)}}
 
 /* ---------------------------------------------------------------- Sākumlapa */
+/* Planšetē un telefonā virsraksta teksts sniedzas pāri gaišajai bildes daļai: tumšāks pārklājums, lai teksts būtu salasāms */
+@media(max-width:1279px){.hero-home:after{background:linear-gradient(90deg,rgba(12,18,20,.9),rgba(12,18,20,.72)),linear-gradient(0deg,rgba(12,18,20,.7),transparent 55%)}}
+/* Atsevišķas teksta saites: klikšķa laukums vismaz 24px augsts (WCAG 2.5.8) */
+.text-link{padding-block:1px}
+/* Telefonā apakšējā zvana josla neaizsedz lauku, kurā ir fokuss (WCAG 2.4.11) */
+@media(max-width:900px){html{scroll-padding-bottom:88px}}
 .hero-trust-strip .container{grid-template-columns:repeat(3,1fr)}
 .hero-trust-strip span,.hero-trust-strip a{font-size:var(--fs-sm)}
 .hero-trust-strip strong{font-size:var(--fs-xs);font-weight:700}
@@ -321,7 +327,11 @@ a.object-mini:hover{border-color:#b9c0bf;box-shadow:var(--shadow-sm)}
 
 
 
-.k-quick h2{margin:0 0 8px;font-size:var(--fs-xl)}
+.k-quick h2{margin:0;font-size:var(--fs-xl)}
+.k-quick>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}
+.k-quick>summary::-webkit-details-marker{display:none}
+.k-quick>summary::after{content:"";flex:none;width:10px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s var(--ease-out)}
+.k-quick[open]>summary::after{transform:rotate(-135deg)}
 
 .k-quick{padding:32px 36px}
 .k-quick .quick-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 18px;margin-top:16px;padding-top:0;border-top:0}
@@ -340,3 +350,9 @@ a.object-mini:hover{border-color:#b9c0bf;box-shadow:var(--shadow-sm)}
   .k-quick .quick-form{grid-template-columns:1fr}
 }
 @media(max-width:480px){.k-legal-list{grid-template-columns:1fr 1fr}.k-row--main strong{font-size:var(--fs-lg)}}
+
+/* Pieslēgties: secondary (outlined) button next to .nav-cta */
+.primary-nav .nav-login{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border:1px solid var(--color-roof);border-radius:var(--radius);background:#fff;color:var(--color-roof);font-size:var(--fs-base);font-weight:820;text-decoration:none;white-space:nowrap;transition:background-color .15s var(--ease-out),color .15s var(--ease-out),transform .12s var(--ease-out)}
+.primary-nav .nav-login:hover{background:var(--color-roof);color:#fff}
+.primary-nav .nav-login:active{transform:scale(.97)}
+@media(max-width:1279px){.primary-nav .nav-login{min-height:52px;width:100%;margin-top:18px;border:1px solid var(--color-roof)}.primary-nav .nav-login+.nav-cta{margin-top:10px}}

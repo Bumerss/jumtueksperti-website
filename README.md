@@ -29,6 +29,14 @@ English pages (`/en/`) are made from the Latvian ones: every text is looked up i
 
 Local preview: `node tools/serve.cjs . 4321`, then open http://localhost:4321 (it caches fonts and images like GitHub Pages does).
 
+## "Pieslēgties" button
+
+The button in the top bar links to the SiteNote project website. Its address is `SITENOTE_LOGIN_URL` at build time, default `http://localhost:8080/ieiet`. For the real server, build with it set, then upload the folder again:
+
+```
+SITENOTE_LOGIN_URL=https://vietne.example.lv/ieiet node tools/build-lv.mjs
+```
+
 ## Structure
 
 - `index.html`, `*/index.html`: Latvian pages
