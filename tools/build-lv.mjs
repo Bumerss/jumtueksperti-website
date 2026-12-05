@@ -920,7 +920,7 @@ const KONTAKTI_DESC ="Pieteikt jumta vai ēkas tehnisko apsekošanu, būvuzraudz
 writePage("kontakti/index.html", {
   lvPath: "kontakti/", title: "Kontakti", description: KONTAKTI_DESC,
   main: () => KONTAKTI_TOP() + " " + content("kontakti-request.html") + KONTAKTI_QUICK(content("kontakti-quick-form.html")),
-  jsonld: ldOf("kontakti"), extraHead: `<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261124a">`,
+  jsonld: ldOf("kontakti"), extraHead: `<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261205e">`,
 });
 
 writePage("privatuma-politika/index.html", {

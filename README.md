@@ -29,6 +29,8 @@ English pages (`/en/`) are made from the Latvian ones: every text is looked up i
 
 Local preview: `node tools/serve.cjs . 4321`, then open http://localhost:4321 (it caches fonts and images like GitHub Pages does).
 
+Address search in the request form (step 3) calls `/vzd-api.php` (the form's `data-lookup`). If it is missing or fails, the form just asks its normal questions. To test it locally against a PHP server on port 8089, run `VZD_PROXY=http://127.0.0.1:8089 node tools/serve.cjs . 4322`; it passes `/vzd-api.php` through to that server.
+
 ## "Pieslēgties" button
 
 The button in the top bar links to the SiteNote project website. Its address is `SITENOTE_LOGIN_URL` at build time, default `http://localhost:8080/ieiet`. For the real server, build with it set, then upload the folder again:

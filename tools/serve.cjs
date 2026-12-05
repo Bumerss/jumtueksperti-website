@@ -15,7 +15,16 @@ const types = {
   ".woff2": "font/woff2", ".woff": "font/woff", ".pdf": "application/pdf",
 };
 
+// Adrešu meklēšanas tests: VZD_PROXY=http://127.0.0.1:8089 pārsūta /vzd-api.php uz PHP serveri (SSH tunelis uz
+// bum-server). Bez VZD_PROXY /vzd-api.php atbild 404, tā var pārbaudīt formu, kad meklēšana nedarbojas.
+const vzdProxy = process.env.VZD_PROXY;
+
 http.createServer((req, res) => {
+  if (vzdProxy && req.url.startsWith("/vzd-api.php")) {
+    const up = http.get(vzdProxy + req.url, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    up.on("error", () => { res.writeHead(502, { "Content-Type": "application/json" }); res.end('{"error":"proxy"}'); });
+    return;
+  }
   let rel;
   try { rel = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { res.writeHead(400); return res.end(); }
   let file = path.join(root, rel);

@@ -5,7 +5,7 @@
   data-endpoint = formu servisa adrese, uz kuru sūtīt pieteikumu (piem., Formspree: https://formspree.io/f/XXXXXXX).
   Kamēr data-endpoint ir tukšs, forma atver apmeklētāja e-pasta programmu ar sagatavotu vēstuli uz data-mailto adresi.
 -->
-<form class="request-form" data-request-form data-config="request-form-config" data-endpoint="" data-mailto="info@jumtueksperti.lv" enctype="multipart/form-data" novalidate>
+<form class="request-form" data-request-form data-config="request-form-config" data-endpoint="" data-lookup="/vzd-api.php" data-mailto="info@jumtueksperti.lv" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="locale" value="lv"> <input type="hidden" name="sourcePage" value="/kontakti">
 
 <div class="request-progress" data-progress> <div class="request-progress-meta"> <span data-progress-label>Solis 1 no 4 · Pakalpojums</span> <span>Aizņem ~1 minūti</span> </div> <div class="request-progress-bar" aria-hidden="true"><span data-progress-bar></span></div> </div>
@@ -34,7 +34,32 @@
 <section class="request-step" data-step aria-labelledby="request-step-3-title" hidden>
 <div class="request-step-head"> <h3 id="request-step-3-title" tabindex="-1" data-step3-title>Par objektu</h3> </div>
 <div class="request-variant" data-variant="object">
-<fieldset class="request-fieldset"> <legend>Ēkas veids *</legend> <div class="chip-group">
+<div class="addr" data-addr>
+<div class="addr-anchor"><label class="addr-label"><span>Objekta adrese</span><span class="addr-box"><input name="location" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Piem., Apes iela 10, Rīga" aria-describedby="request-addr-hint" data-addr-input></span></label>
+<ul class="addr-list" id="request-addr-list" role="listbox" aria-label="Atrastās adreses" data-addr-list hidden></ul></div>
+<small class="field-hint" id="request-addr-hint" data-addr-hint>Pilsēta, novads vai adrese.</small>
+<p class="sr-only" aria-live="polite" data-addr-status></p>
+<div class="addr-card" data-addr-card tabindex="-1" role="group" aria-labelledby="request-addr-kicker" hidden>
+<p class="addr-card-kicker"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2 6.5v8h12v-8Z"/></svg><span id="request-addr-kicker" data-addr-kicker>Atradām valsts kadastrā</span></p>
+<p class="addr-card-address" data-addr-card-address></p>
+<div class="addr-facts-row"><p class="addr-card-facts" data-addr-facts></p><button type="button" class="addr-link addr-refix" data-addr-refix hidden>Labot</button></div>
+<fieldset class="request-fieldset addr-pick" data-addr-pick hidden> <legend data-addr-pick-title>Kura ēka ir jūsu?</legend> <p class="field-hint" data-addr-pick-hint>Izvēlieties tuvāko — ja kāds skaitlis nesakrīt, to varēsiet izlabot.</p> <div class="addr-opts" data-addr-pick-list></div> </fieldset>
+<div class="addr-edit" data-addr-edit hidden>
+<div class="addr-edit-grid">
+<label><span>Ēkas veids</span><select data-addr-edit-type></select></label>
+<label><span>Virszemes stāvi</span><input type="number" name="clientFloors" inputmode="numeric" min="1" max="99" data-addr-edit-field="floors"></label>
+<label><span>Kopējā platība, m²</span><input type="number" name="clientArea" inputmode="numeric" min="1" max="999999" data-addr-edit-field="area"></label>
+<label><span>Celta (gads)</span><input type="number" name="clientYear" inputmode="numeric" min="1200" max="2100" data-addr-edit-field="year"></label>
+</div>
+<p class="field-hint">Pārējos kadastra datus pārbaudīs eksperts.</p>
+<div class="addr-card-actions"> <button type="button" class="button primary" data-addr-done>Gatavs</button> <button type="button" class="addr-link" data-addr-cancel>Atcelt</button> </div>
+</div>
+<div class="addr-card-actions" data-addr-ask> <button type="button" class="button primary" data-addr-ok>Jā, viss pareizi <span aria-hidden="true">✓</span></button> <button type="button" class="addr-link" data-addr-fix>Izlabot datus</button> </div>
+<button type="button" class="addr-link addr-change" data-addr-change hidden>Mainīt adresi</button>
+</div>
+<input type="hidden" name="addressCad" data-addr-out="addressCad"><input type="hidden" name="buildingCad" data-addr-out="buildingCad"><input type="hidden" name="vzd" data-addr-out="vzd"><input type="hidden" name="vzdUse" data-addr-out="vzdUse"><input type="hidden" name="vzdYear" data-addr-out="vzdYear"><input type="hidden" name="vzdFloors" data-addr-out="vzdFloors"><input type="hidden" name="vzdConfirmed" data-addr-out="vzdConfirmed">
+</div>
+<fieldset class="request-fieldset" data-building-type> <legend>Ēkas veids *</legend> <div class="chip-group">
 <label class="chip"><input type="radio" name="buildingType" value="Privātmāja" required><span>Privātmāja</span></label>
 <label class="chip"><input type="radio" name="buildingType" value="Daudzdzīvokļu nams" required><span>Daudzdzīvokļu nams</span></label>
 <label class="chip"><input type="radio" name="buildingType" value="Komercēka vai birojs" required><span>Komercēka vai birojs</span></label>
@@ -47,7 +72,6 @@
 <label class="chip"><input type="radio" name="urgency" value="Tuvāko 2 nedēļu laikā" required><span>Tuvāko 2 nedēļu laikā</span></label>
 <label class="chip"><input type="radio" name="urgency" value="Plānoju, nav steidzami" required><span>Plānoju, nav steidzami</span></label>
 </div> </fieldset>
-<label><span>Atrašanās vieta</span><input name="location" autocomplete="address-level2" placeholder="Pilsēta, novads vai adrese"></label>
 </div>
 <div class="request-variant" data-variant="training" hidden>
 <fieldset class="request-fieldset"> <legend>Dalībnieku skaits *</legend> <div class="chip-group">
@@ -109,7 +133,12 @@
     "serviceType": "Veids",
     "buildingType": "Ēkas veids",
     "urgency": "Steidzamība",
-    "location": "Atrašanās vieta",
+    "location": "Adrese",
+    "buildingCad": "Ēkas kadastra apzīmējums",
+    "vzd": "Valsts kadastrā",
+    "clientFloors": "Stāvi (klienta labojums)",
+    "clientArea": "Platība m² (klienta labojums)",
+    "clientYear": "Celta (klienta labojums)",
     "participants": "Dalībnieku skaits",
     "organization": "Organizācija",
     "period": "Vēlamais laiks",
@@ -117,6 +146,25 @@
     "name": "Vārds",
     "phone": "Tālrunis",
     "email": "E-pasts"
+  },
+  "addr": {
+    "facts": "{type} · {floors} · {area} m² · celta {year}. g.",
+    "pickTitle": "Šajā adresē ir {n} ēkas. Kura ir jūsu?",
+    "editTitle": "Izlabojiet, kas nesakrīt",
+    "corrected": "(labots)",
+    "results": "Atrastas adreses: {n}. Izvēlieties ar bultiņām vai pieskarieties.",
+    "confirmedEdited": "Apstiprināts ar jūsu labojumiem",
+    "unknownBuilding": "Nezinu / vairākas ēkas",
+    "unknownHint": "Precizēsim sarunā",
+    "floorOne": "stāvs",
+    "floorMany": "stāvi",
+    "noBuilding": "Kadastrā ēku šajā adresē neatradām — lūdzu atbildiet uz jautājumiem zemāk.",
+    "confirmed": "Apstiprināts no valsts kadastra",
+    "edited": "Klients laboja datus",
+    "otherBuilding": "Cita ēka",
+    "useLabels": {"1242": "Garāža", "1261": "Publiska ēka", "1262": "Publiska ēka", "1263": "Skola", "1264": "Ārstniecības ēka", "1265": "Sporta ēka", "1271": "Lauksaimniecības ēka", "1274": "Palīgēka"},
+    "useTypes": {"1110": "Privātmāja", "1121": "Privātmāja", "1122": "Daudzdzīvokļu nams", "1130": "Daudzdzīvokļu nams", "1211": "Komercēka vai birojs", "1212": "Komercēka vai birojs", "1220": "Komercēka vai birojs", "1230": "Komercēka vai birojs", "1241": "Komercēka vai birojs", "1251": "Ražošanas vai noliktavas ēka", "1252": "Ražošanas vai noliktavas ēka", "1271": "Ražošanas vai noliktavas ēka", "1272": "Vēsturiska vai sakrāla ēka", "1273": "Vēsturiska vai sakrāla ēka"},
+    "otherType": "Cita"
   },
   "subs": {
     "apsekosana": ["Jumta tehniskā apsekošana", "Visas ēkas tehniskā apsekošana", "Atsevišķu ēkas daļu vai konstrukciju apsekošana", "Fasādes tehniskā apsekošana", "Terases vai balkona tehniskā apsekošana"],
@@ -132,4 +180,5 @@
   }
 }</script>
 <script src="../assets/forms/pieteikums.js?v=20261117" defer></script>
+<script src="../assets/forms/adrese.js?v=20261205j" defer></script>
 </div> </section>
