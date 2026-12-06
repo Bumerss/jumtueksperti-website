@@ -137,6 +137,34 @@ if [ -f "$DB" ]; then
   eq "1.12 from VZD" 2005 "$(jl "$R_BODY" 1.12 value)"; eq "1.12 source auto" "Automātiski" "$(jl "$R_BODY" 1.12 source)"
   over '{"lookup_db":"/nav/tada.db"}'; pull "$PU?id=$C"; eq "db missing still served" 200 "$R_CODE"; eq "db missing -> nav pieejams" "nav pieejams" "$(jv "$R_BODY" vzd)"; over
 fi
+# coordinates (stage 6): tiny fixture DBs. NEW has addresses.lat/lon; OLD is a pre-stage-6 DB (no such columns) that must still give lines.
+php -r '$d=new SQLite3($argv[1]);$d->exec("CREATE TABLE addresses(id INTEGER PRIMARY KEY,obj_cad TEXT,obj_type TEXT,full TEXT,post TEXT,arcode INTEGER,lat REAL,lon REAL);
+ INSERT INTO addresses VALUES(1,\"01001210064003\",\"B\",\"x\",NULL,1,56.95,24.1),(2,\"01001210064\",\"P\",\"x\",NULL,2,56.9,24.2),(3,\"01001210064\",\"P\",\"x\",NULL,3,57.1,24.3),(4,\"02002220075\",\"P\",\"y\",NULL,4,NULL,NULL)");' "$T/new.db"
+php -r '$d=new SQLite3($argv[1]);$d->exec("CREATE TABLE addresses(id INTEGER PRIMARY KEY,obj_cad TEXT,obj_type TEXT,full TEXT,post TEXT);
+ CREATE TABLE buildings(cad TEXT PRIMARY KEY,use_id TEXT,use_name TEXT,constr_area REAL,area REAL,floors TEXT,under TEXT,exploit_year TEXT,deprec TEXT,survey_date TEXT,roof_mat TEXT,roof_year TEXT);
+ CREATE TABLE prop_bld(pro_cad TEXT,bld_cad TEXT,folio TEXT);CREATE TABLE prop_parcel(pro_cad TEXT,parcel_cad TEXT);CREATE TABLE parcels(cad TEXT PRIMARY KEY,area REAL);CREATE TABLE owners(obj_cad TEXT,person TEXT);
+ INSERT INTO addresses VALUES(1,\"01001210064003\",\"B\",\"x\",NULL);INSERT INTO buildings VALUES(\"01001210064003\",\"1122\",\"Viendzivokļu māja\",50,80,\"2\",\"0\",\"2005\",NULL,\"2020-01-01\",NULL,NULL)");' "$T/old.db"
+inbox_box() { php -r '$a=(float)$argv[1];$o=(float)$argv[2];echo ($a>=55.6&&$a<=58.1&&$o>=20.9&&$o<=28.3)?"in":"out";' "$1" "$2"; }
+over "{\"lookup_db\":\"$T/new.db\"}"
+CA=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F buildingCad=01001210064003 -F addressCad=01001210064003); pull "$PU?id=$CA"
+eq "coords: 14-digit addressCad lat" 56.950000 "$(jv "$R_BODY" lat)"; eq "coords: lon string 6 dp" 24.100000 "$(jv "$R_BODY" lon)"
+eq "coords: inside box" in "$(inbox_box "$(jv "$R_BODY" lat)" "$(jv "$R_BODY" lon)")"; has "coords are JSON strings" '"lat":"56.950000"' "$R_BODY"
+CB=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F addressCad=01001210064); pull "$PU?id=$CB"
+eq "coords: parcel addressCad, no buildingCad (Nezinu) -> first id" "56.900000 24.200000" "$(jv "$R_BODY" lat) $(jv "$R_BODY" lon)"; eq "coords: no cadastre lines, no vzd" "nav kadastra" "$(jv "$R_BODY" vzd)"
+CC=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F buildingCad=01001210064); pull "$PU?id=$CC"
+eq "coords: 11-digit buildingCad only -> parcel" "56.900000" "$(jv "$R_BODY" lat)"
+CD=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F buildingCad=01001210064003); pull "$PU?id=$CD"
+eq "coords: 14-digit buildingCad only" "56.950000" "$(jv "$R_BODY" lat)"
+CE=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F addressCad=02002220075); pull "$PU?id=$CE"
+eq "coords: row without coords -> none" "" "$(jv "$R_BODY" lat)$(jv "$R_BODY" lon)"
+CF=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE"); pull "$PU?id=$CF"
+eq "coords: typed address (no cads) -> none" "" "$(jv "$R_BODY" lat)$(jv "$R_BODY" lon)"
+over "{\"lookup_db\":\"$T/old.db\"}"
+CG=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F buildingCad=01001210064003 -F addressCad=01001210064003); pull "$PU?id=$CG"
+eq "old DB: served" 200 "$R_CODE"; eq "old DB: vzd ok" ok "$(jv "$R_BODY" vzd)"; eq "old DB: line 1.1 present" "Automātiski" "$(jl "$R_BODY" 1.1 source)"
+eq "old DB: line 1.6 present" 01001210064003 "$(jl "$R_BODY" 1.6 value)"; eq "old DB: line 1.12 present" 2005 "$(jl "$R_BODY" 1.12 value)"; eq "old DB: line 1.15 present" 2020-01-01 "$(jl "$R_BODY" 1.15 value)"
+eq "old DB: no coords" "" "$(jv "$R_BODY" lat)$(jv "$R_BODY" lon)"
+over
 N=$(mkreq "Konsultācija" "Plānoju, nav steidzami" "Cita"); pull "$PU?id=$N"; eq "no cadastre -> nav kadastra" "nav kadastra" "$(jv "$R_BODY" vzd)"
 EN=$(mkreq "Pre-purchase inspection" "Within the next 2 weeks" "Apartment building" -F locale=en); pull "$PU?id=$EN"
 eq "service EN -> pirkums" pirkums "$(jv "$R_BODY" service)"; eq "urgency EN -> deadline" deadline "$(jv "$R_BODY" urgency)"; eq "type EN" daudzdzivoklu "$(jv "$R_BODY" buildingType)"
@@ -238,7 +266,7 @@ eq "index older than 24 h: new request" 1 "$(reqcount)"; eq "index older than 24
 cat "$INBOX"/log/* >> "$T/alllogs" 2>/dev/null
 LOGS="$(cat "$T/alllogs" 2>/dev/null)$(cat "$T/php-error.log" 2>/dev/null)"
 for needle in "Anna" "Berzina" "anna.berzina" "+37120000000" "Tek jumts" "Testa iela" "127.0.0.1" "$KEY"; do hasnt "logs have no '$needle'" "$needle" "$LOGS"; done
-ERRS=$(grep -v -e "mapping fallback" -e "lookup.db Exception" -e "config missing" "$T/php-error.log" 2>/dev/null)
+ERRS=$(grep -v -e "mapping fallback" -e "lookup.db Exception" -e "lookup.db SQLite3Exception" -e "coords " -e "config missing" "$T/php-error.log" 2>/dev/null)
 [ -n "$ERRS" ] && { F=$((F+1)); echo "FAIL: PHP errors logged:"; echo "$ERRS" | head -5; }
 
 echo "$P passed, $F failed"

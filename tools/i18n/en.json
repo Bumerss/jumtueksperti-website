@@ -698,6 +698,7 @@
  "Dati tiek izmantoti, lai izvērtētu pieprasījumu, sazinātos ar klientu, sagatavotos konsultācijai, pārbaudītu pieejamību un sniegtu tehnisku atbildi vai pakalpojumu.": "The data is used to assess the request, contact the client, prepare for the consultation, check availability and provide a technical answer or service.",
  "Failu augšupielāde": "File uploads",
  "Pieteikuma forma ļauj pievienot PDF, JPG, PNG un HEIC failus. Faili tiek izmantoti tikai konkrētā pieprasījuma izvērtēšanai un konsultācijas sagatavošanai.": "The request form lets you attach PDF, JPG, PNG and HEIC files. The files are used only to assess the specific request and to prepare the consultation.",
+ "Adrešu dati: VZD atvērtie dati, CC BY 4.0": "Address data: VZD open data, CC BY 4.0",
  "Kalendārs un e-pasta saziņa": "Calendar and e-mail communication",
  "Ja konsultācijas pierakstam tiek izmantota kalendāra integrācija, pieteikumā norādītais laiks, vārds un kontaktinformācija var tikt izmantota konsultācijas notikuma sagatavošanai un atgādinājumu nosūtīšanai.": "If a calendar integration is used to book consultations, the time, name and contact information given in the request may be used to prepare the consultation event and send reminders.",
  "Datu glabāšana": "Data retention",

@@ -169,7 +169,7 @@ function translate(array $r): array
     return $o;
 }
 
-/* Lines 1.1-1.15 from VZD by building cadastre number. The client's own corrections win and are marked "Klients". */
+/* Lines 1.1-1.15 from VZD by building cadastre number; lat/lon from the address list. The client's own corrections win and are marked "Klients". */
 function enrich(array $r, string $dbPath): array
 {
     $cad = (string)($r['buildingCad'] ?? '');
@@ -218,6 +218,27 @@ function enrich(array $r, string $dbPath): array
             $b = null;
             $folios = $owners = $parcels = [];
             $vzd = 'nav pieejams';
+        }
+    }
+    // Coordinates (stage 6): own connection + own try/catch, outside the 14-digit gate; a DB without the columns loses only these.
+    $coordCad = (string)($r['addressCad'] ?? '');
+    if ($coordCad === '') {
+        $coordCad = preg_match('/^\d{14}$/', $cad) ? $cad : substr($cad, 0, 11);   // buildingCad, else its parcel
+    }
+    if (preg_match('/^\d{11}(\d{3})?$/', $coordCad)) {
+        try {
+            $db2 = new SQLite3($dbPath, SQLITE3_OPEN_READONLY);
+            $db2->busyTimeout(3000);
+            $db2->enableExceptions(true);
+            $q = $db2->prepare('SELECT lat, lon FROM addresses WHERE obj_cad = :c AND lat IS NOT NULL ORDER BY id LIMIT 1');
+            $q->bindValue(':c', $coordCad);
+            if ($row = $q->execute()->fetchArray(SQLITE3_ASSOC)) {
+                $r['lat'] = sprintf('%.6f', $row['lat']);
+                $r['lon'] = sprintf('%.6f', $row['lon']);
+            }
+            $db2->close();
+        } catch (Throwable $e) {
+            error_log('pull.php: coords ' . get_class($e));
         }
     }
     $num = fn($v) => $v === null || $v === '' ? null : rtrim(rtrim(number_format((float)$v, 1, ',', ' '), '0'), ',');
