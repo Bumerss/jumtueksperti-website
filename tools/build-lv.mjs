@@ -918,7 +918,7 @@ const KONTAKTI_TOP = () => `<section class="kontakti-top"> <div class="container
 const KONTAKTI_QUICK = (quickForm) => ` <section class="kontakti-second"> <div class="container"> <details class="k-card k-quick"> <summary><h2>Tikai jautājums? Uzrakstiet īsu ziņu</h2></summary> ${quickForm} </details> </div> </section>`;
 // Cloudflare Turnstile vietnes (publiskā) atslēga pieteikuma formai; tukša = logrīks izslēgts. Slepenā atslēga ir tikai php/config.php.
 // Pārbaudes atslēga, kas vienmēr der: 1x00000000000000000000AA
-const TURNSTILE_SITE_KEY = "";
+const TURNSTILE_SITE_KEY = "0x4AAAAAAGi0w9phfCxUJtY4";
 const FORM_CSS = '<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261206a">';
 const NOSCRIPT_FORM = '<noscript><style>.request-form [data-step],.request-form [data-variant]{display:block!important}.request-form [data-progress],.request-form [data-next],.request-form [data-back],.request-form .request-summary{display:none!important}.request-form [data-submit]{display:inline-flex!important}.request-form .request-step+.request-step{margin-top:28px}</style></noscript>';
 const KONTAKTI_DESC ="Pieteikt jumta vai ēkas tehnisko apsekošanu, būvuzraudzību, noplūžu pārbaudi, projektu izvērtēšanu, konsultāciju vai apmācības.";
