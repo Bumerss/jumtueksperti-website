@@ -46,6 +46,14 @@ return [
     // Where the no-JS POST redirects (303).
     'thanks' => ['lv' => '/kontakti/paldies/', 'en' => '/en/contact/thank-you/'],
 
+    // pull.php (stage 4). key_sha256 = SHA-256 hex of the intake key (the key itself stays only with SiteNote):
+    //   printf %s "$KEY" | sha256sum.  lookup_db = read-only VZD SQLite (missing -> requests still served, "nav pieejams").
+    'key_sha256' => 'CHANGE-ME-64-HEX-CHARS',
+    'lookup_db' => '/home/USER/jeb-private/vzd/lookup.db',
+    'allowed_ips' => [],            // empty = any address (key still required); optionally the puller's fixed address
+    'pull_401_limit' => 20,         // wrong/missing key attempts per IP per 15 min, then 429 (a valid key is never limited)
+    'notify_grace' => 7200,         // delete of a request whose e-mail is still pending is refused (409) until it is this old
+
     // Timing (seconds). Defaults shown; tests shorten them.
     'incomplete_after' => 3600,     // quiet 'uploading' request -> received + incomplete
     'cleanup_after' => 86400,       // contact-less leftovers, idempotency keys

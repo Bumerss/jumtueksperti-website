@@ -278,6 +278,7 @@ function expire_if_due(string $dir, array &$r): void
     }
     $r['status'] = 'received';
     $r['finalized'] = false;
+    $r['received_at'] = time();
     $r['token_hash'] = null;
     $r['flags']['incomplete'] = true;
     $r['flags']['notify_pending'] = true;
@@ -341,6 +342,7 @@ function finalize_core(string $dir, array $r, int $skipped, int $rejected): arra
     $r['files'] = list_files($dir);
     $r['status'] = 'received';
     $r['finalized'] = true;
+    $r['received_at'] = time();
     $r['files_skipped'] = max(0, min(99, $skipped));
     $r['files_rejected'] = $rejected;
     $r['flags']['notify_pending'] = true;   // set before any SMTP attempt

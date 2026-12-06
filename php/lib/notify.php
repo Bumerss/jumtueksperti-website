@@ -152,6 +152,10 @@ function sweep(int $mails): void
         $end = microtime(true) + 8;
         $pending = [];
         foreach (array_slice(@scandir($in . '/requests') ?: [], 0, 2000) as $id) {
+            if (preg_match('/^\.del-[A-F0-9]{10}$/', $id)) {   // pull.php delete renamed it, then crashed before rrmdir
+                rrmdir($in . '/requests/' . $id);
+                continue;
+            }
             if (!preg_match(ID_RE, $id) || microtime(true) > $end) {
                 continue;
             }

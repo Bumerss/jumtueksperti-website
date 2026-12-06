@@ -9,3 +9,10 @@ RewriteRule ^pieteikums\.php$ - [E=noabort:1]
 RewriteEngine On
 RewriteRule ^(lib|vendor)(/|$) - [F,L]
 </IfModule>
+
+# pull.php: never gzip (exact Content-Length, binary files).
+<IfModule mod_env.c>
+<Files "pull.php">
+SetEnv no-gzip 1
+</Files>
+</IfModule>

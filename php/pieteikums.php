@@ -191,7 +191,11 @@ function do_create(array $p, bool $nojs, string $loc): array
             });
             if (($res['error'] ?? '') !== 'not_found') {
                 return $res;
-            }   // index points to a deleted request: create a new one
+            }
+            // Folder gone while the key is still young: pull.php delivered and deleted it. Not a new request.
+            if (!is_dir(req_dir($idx['id'])) && time() - (int)($idx['created'] ?? 0) < (int)cfg('cleanup_after', 86400)) {
+                return ['ok' => true, 'id' => $idx['id'], 'status' => 'received', 'already' => true];
+            }   // otherwise (unreadable or old): create a new one
         }
         $secret = (string)cfg('turnstile_secret', '');
         $tt = trim((string)($p['turnstile'] ?? ''));
