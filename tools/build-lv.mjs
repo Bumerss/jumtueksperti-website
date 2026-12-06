@@ -825,6 +825,7 @@ function enFileOf(lvFile) {
   if (p === "index.html") return "en/index.html";
   if (p === "404.html") return "en/404.html";
   const parts = p.split("/");
+  if (p === "kontakti/paldies/index.html") return "en/contact/thank-you/index.html";
   if (parts[parts.length - 1] !== "index.html" || !EN_SECTION[parts[0]]) return null;
   const out = ["en", EN_SECTION[parts[0]]];
   if (parts.length === 3) { if (!EN_SERVICE[parts[1]]) return null; out.push(EN_SERVICE[parts[1]]); }
@@ -915,12 +916,23 @@ const KONTAKTI_TOP = () => `<section class="kontakti-top"> <div class="container
   + ` </div> <figure class="k-map" id="birojs"> <figcaption class="k-map-head"> <span class="k-map-place"><span class="k-ico">${ICO.pin}</span><span><span class="k-small">Birojs</span><strong>${ADDRESS}</strong><span class="k-hint">No Brīvības gatves nogriezieties Lizuma ielā.</span></span></span> <a class="button secondary k-maps" href="${MAPS_HREF}" target="_blank" rel="noopener noreferrer">${ICO.out}Google Maps</a> </figcaption> <a class="k-map-full" href="${MAP_SRC}" target="_blank" rel="noopener" aria-label="Atvērt karti pilnā izmērā"><img src="${MAP_SRC}" width="2000" height="1333" alt="${MAP_ALT}" fetchpriority="high" decoding="async"></a> </figure> </div> </div> </section>`;
 // Īsā forma: aizvērta zem pieteikuma formas, lai lapā ir viens galvenais ceļš (pieteikums)
 const KONTAKTI_QUICK = (quickForm) => ` <section class="kontakti-second"> <div class="container"> <details class="k-card k-quick"> <summary><h2>Tikai jautājums? Uzrakstiet īsu ziņu</h2></summary> ${quickForm} </details> </div> </section>`;
+// Cloudflare Turnstile vietnes (publiskā) atslēga pieteikuma formai; tukša = logrīks izslēgts. Slepenā atslēga ir tikai php/config.php.
+// Pārbaudes atslēga, kas vienmēr der: 1x00000000000000000000AA
+const TURNSTILE_SITE_KEY = "";
+const FORM_CSS = '<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261206a">';
+const NOSCRIPT_FORM = '<noscript><style>.request-form [data-step],.request-form [data-variant]{display:block!important}.request-form [data-progress],.request-form [data-next],.request-form [data-back],.request-form .request-summary{display:none!important}.request-form [data-submit]{display:inline-flex!important}.request-form .request-step+.request-step{margin-top:28px}</style></noscript>';
 const KONTAKTI_DESC ="Pieteikt jumta vai ēkas tehnisko apsekošanu, būvuzraudzību, noplūžu pārbaudi, projektu izvērtēšanu, konsultāciju vai apmācības.";
 
 writePage("kontakti/index.html", {
   lvPath: "kontakti/", title: "Kontakti", description: KONTAKTI_DESC,
-  main: () => KONTAKTI_TOP() + " " + content("kontakti-request.html") + KONTAKTI_QUICK(content("kontakti-quick-form.html")),
-  jsonld: ldOf("kontakti"), extraHead: `<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261205e">`,
+  main: () => KONTAKTI_TOP() + " " + content("kontakti-request.html").replace("%%TURNSTILE_KEY%%", TURNSTILE_SITE_KEY) + KONTAKTI_QUICK(content("kontakti-quick-form.html")),
+  jsonld: ldOf("kontakti"), extraHead: FORM_CSS + NOSCRIPT_FORM,
+});
+
+// Paldies lapa: uz to novirza php/pieteikums.php pēc pieteikuma bez JavaScript
+writePage("kontakti/paldies/index.html", {
+  lvPath: "kontakti/paldies/", title: "Paldies, pieteikums saņemts", description: "Pieteikums saņemts. Sazināsimies ar jums pēc iespējas drīz.",
+  main: () => content("kontakti-paldies.html"), extraHead: FORM_CSS.replace("../assets", "../../assets"), noindex: true,
 });
 
 writePage("privatuma-politika/index.html", {

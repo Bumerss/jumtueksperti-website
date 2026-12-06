@@ -1,0 +1,11 @@
+# LiteSpeed: let pieteikums.php finish after the visitor disconnects (this file only, never global).
+<IfModule LiteSpeed>
+RewriteEngine On
+RewriteRule ^pieteikums\.php$ - [E=noabort:1]
+</IfModule>
+
+# No direct web access to includes and vendored libraries.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^(lib|vendor)(/|$) - [F,L]
+</IfModule>

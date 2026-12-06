@@ -1,3 +1,7 @@
 .claude/
 Informācija/
 tools/i18n/missing.json
+
+# Stage 2: real config and private paths
+php/config.php
+jeb-private/

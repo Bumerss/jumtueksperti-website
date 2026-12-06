@@ -1,11 +1,11 @@
 <section class="section tight consultation-anchor"> <div class="container panel form-panel" id="konsultacijas"> <div class="section-header"> <div> <h2>Pieteikt pakalpojumu</h2> </div> <p class="lead">Četri īsi soļi, aizņem apmēram minūti. Ja ērtāk, zvaniet <a href="tel:+37129268323">+371 29268323</a> vai rakstiet <a href="mailto:info@jumtueksperti.lv">info@jumtueksperti.lv</a>.</p> </div>
-<noscript><p class="form-status error">Pieteikuma formai nepieciešams JavaScript. Lūdzu zvaniet +371 29268323 vai rakstiet info@jumtueksperti.lv.</p></noscript>
 <!--
-  Pieteikumu saņemšana:
-  data-endpoint = formu servisa adrese, uz kuru sūtīt pieteikumu (piem., Formspree: https://formspree.io/f/XXXXXXX).
-  Kamēr data-endpoint ir tukšs, forma atver apmeklētāja e-pasta programmu ar sagatavotu vēstuli uz data-mailto adresi.
+  Pieteikumu saņemšana: data-endpoint = /php/pieteikums.php (rindas: sk. php/pieteikums.php). Tukšs data-endpoint = izslēgts:
+  forma atver e-pasta programmu ar sagatavotu vēstuli uz data-mailto adresi.
+  Bez JavaScript forma tiek iesūtīta ar action/method uz to pašu failu; visi soļi ir redzami (stili galvā, <noscript>).
+  data-turnstile-key = Cloudflare Turnstile vietnes atslēga (iestata build-lv.mjs); tukša = logrīks izslēgts.
 -->
-<form class="request-form" data-request-form data-config="request-form-config" data-endpoint="" data-lookup="/vzd-api.php" data-mailto="info@jumtueksperti.lv" enctype="multipart/form-data" novalidate>
+<form class="request-form" data-request-form data-config="request-form-config" data-endpoint="/php/pieteikums.php" data-turnstile-key="%%TURNSTILE_KEY%%" data-lookup="/vzd-api.php" data-mailto="info@jumtueksperti.lv" action="/php/pieteikums.php" method="post" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="locale" value="lv"> <input type="hidden" name="sourcePage" value="/kontakti">
 
 <div class="request-progress" data-progress> <div class="request-progress-meta"> <span data-progress-label>Solis 1 no 4 · Pakalpojums</span> <span>Aizņem ~1 minūti</span> </div> <div class="request-progress-bar" aria-hidden="true"><span data-progress-bar></span></div> </div>
@@ -28,7 +28,7 @@
 
 <section class="request-step" data-step aria-labelledby="request-step-2-title" hidden>
 <div class="request-step-head"> <h3 id="request-step-2-title" tabindex="-1">Precizējiet, kas tieši nepieciešams</h3> <p data-subservice-title></p> </div>
-<div class="choice-grid choice-grid--compact" role="radiogroup" aria-labelledby="request-step-2-title" data-subservices></div>
+<div class="choice-grid choice-grid--compact" role="radiogroup" aria-labelledby="request-step-2-title" data-subservices><label><span>Precizējiet, kas tieši nepieciešams</span><input name="serviceType" maxlength="160"></label></div>
 </section>
 
 <section class="request-step" data-step aria-labelledby="request-step-3-title" hidden>
@@ -88,21 +88,22 @@
 <div class="request-step-head"> <h3 id="request-step-4-title" tabindex="-1">Kā ar jums sazināties?</h3> </div>
 <p class="request-summary"><span data-summary></span><button type="button" data-edit>Mainīt</button></p>
 <label><span>Īsi aprakstiet situāciju</span><textarea name="description" rows="4" aria-describedby="request-description-hint"></textarea><small id="request-description-hint" class="field-hint">Nav obligāti, bet palīdz sagatavoties sarunai.</small></label>
-<label class="upload-field" data-upload-dropzone> <input type="file" name="files" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,application/pdf,image/jpeg,image/png,image/heic,image/heif" data-file-input> <span class="upload-title">Pievienot foto, PDF vai rasējumus</span> <span class="upload-copy">Nav obligāti. PDF, JPG, PNG vai HEIC, kopā līdz 20 MB.</span> <span class="file-summary" data-file-summary></span> </label>
+<label class="upload-field" data-upload-dropzone> <input type="file" name="files[]" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,application/pdf,image/jpeg,image/png,image/heic,image/heif" data-file-input> <span class="upload-title">Pievienot foto, PDF vai rasējumus</span> <span class="upload-copy">Nav obligāti. PDF, JPG, PNG vai HEIC, kopā līdz 20 MB.</span> <span class="file-summary" data-file-summary></span> </label>
 <div class="request-contact-grid">
 <label><span>Vārds un uzvārds *</span><input name="name" autocomplete="name" required minlength="2"></label>
 <label><span>Tālrunis</span><input type="tel" name="phone" autocomplete="tel" inputmode="tel" aria-describedby="request-contact-hint"></label>
 <label><span>E-pasts</span><input type="email" name="email" autocomplete="email" aria-describedby="request-contact-hint"></label>
 </div>
 <p class="field-hint" id="request-contact-hint">Norādiet tālruni vai e-pastu — vismaz vienu no tiem.</p>
-<label class="checkbox-field"> <input type="checkbox" name="consent" required> <span>Piekrītu, ka iesniegtā informācija un faili tiek izmantoti pieteikuma izvērtēšanai un saziņai. <a href="../privatuma-politika/index.html">Privātuma politika</a></span> </label>
+<div class="turnstile-box" data-turnstile></div>
+<p class="field-hint request-notice">Nosūtot pieteikumu, jūsu dati tiek izmantoti tikai pieteikuma izvērtēšanai un saziņai ar jums. Sīkāk — <a href="../privatuma-politika/index.html">privātuma politikā</a>.</p>
 </section>
 
 <p class="form-status request-status" data-request-status aria-live="polite"></p>
 <div class="request-actions"> <button type="button" class="request-back" data-back hidden><span aria-hidden="true">←</span> Atpakaļ</button> <button type="button" class="button primary" data-next>Tālāk</button> <button type="submit" class="button primary" data-submit hidden>Nosūtīt pieteikumu</button> </div>
 <input class="honeypot" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 </form>
-<div class="request-done" data-request-done tabindex="-1" hidden> <span class="request-done-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span> <h3>Paldies, pieteikums saņemts</h3> <p>Sazināsimies ar jums pēc iespējas drīz. Steidzamos gadījumos zvaniet <a href="tel:+37129268323">+371 29268323</a>.</p> </div>
+<div class="request-done" data-request-done tabindex="-1" hidden> <span class="request-done-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span> <h3>Paldies, pieteikums saņemts</h3> <p class="request-done-id" data-done-id hidden>Pieteikuma Nr.: <strong></strong></p> <p>Sazināsimies ar jums pēc iespējas drīz. Steidzamos gadījumos zvaniet <a href="tel:+37129268323">+371 29268323</a>.</p> </div>
 <script type="application/json" id="request-form-config">{
   "text": {
     "stepOf": "Solis {n} no {total}",
@@ -113,7 +114,6 @@
     "unsure": "Vēl nezinu — lūdzu ieteikt",
     "chooseOne": "Lūdzu izvēlieties vienu variantu.",
     "required": "Lūdzu aizpildiet obligātos laukus.",
-    "consentRequired": "Lūdzu apstipriniet piekrišanu datu izmantošanai.",
     "contactRequired": "Lūdzu norādiet tālruni vai e-pastu.",
     "invalidPhone": "Lūdzu pārbaudiet tālruņa numuru.",
     "invalidEmail": "Lūdzu pārbaudiet e-pasta adresi.",
@@ -123,7 +123,34 @@
     "fileMany": "faili",
     "total": "kopā",
     "sending": "Nosūtām pieteikumu...",
-    "sendError": "Pieteikumu neizdevās nosūtīt. Lūdzu zvaniet +371 29268323 vai rakstiet info@jumtueksperti.lv.",
+    "uploading": "Augšupielādējam failu {i} no {n}: {name}",
+    "finishing": "Pabeidzam pieteikumu...",
+    "fileFailed": "Failu “{name}” neizdevās nosūtīt. Pieteikuma Nr. {id}.",
+    "skipFile": "Sūtīt bez šī foto",
+    "requestId": "Pieteikuma Nr. {id}.",
+    "mailtoLink": "Nosūtīt pa e-pastu",
+    "errors": {
+      "network": "Nav savienojuma ar serveri. Lūdzu pārbaudiet internetu un mēģiniet vēlreiz.",
+      "server": "Pieteikumu neizdevās nosūtīt. Lūdzu zvaniet +371 29268323 vai rakstiet info@jumtueksperti.lv.",
+      "busy": "Serveris ir aizņemts. Lūdzu mēģiniet pēc brīža.",
+      "rate_limited": "Pārāk daudz mēģinājumu. Lūdzu mēģiniet vēlāk vai zvaniet +371 29268323.",
+      "captcha": "Drošības pārbaude neizdevās. Lūdzu mēģiniet vēlreiz.",
+      "bad_origin": "Pieprasījums noraidīts. Lūdzu atsvaidziniet lapu.",
+      "too_large": "Faili kopā ir pārāk lieli (līdz 20 MB).",
+      "file_too_large": "Fails ir pārāk liels (līdz 10 MB).",
+      "total_too_large": "Failu kopējais izmērs pārsniedz 20 MB.",
+      "too_many_files": "Pievienojiet ne vairāk kā 20 failus.",
+      "bad_type": "Neatļauts faila tips. Atļauti PDF, JPG, PNG un HEIC.",
+      "no_space": "Failus pašlaik nevar saglabāt. Lūdzu mēģiniet vēlāk vai nosūtiet tos pa e-pastu.",
+      "closed": "Šis pieteikums vairs nav atvērts. Lūdzu zvaniet +371 29268323 vai rakstiet info@jumtueksperti.lv.",
+      "unauthorized": "Sesija beigusies. Lūdzu mēģiniet vēlreiz.",
+      "not_found": "Pieteikums nav atrasts. Lūdzu mēģiniet vēlreiz.",
+      "bad_request": "Neizdevās apstrādāt pieteikumu. Lūdzu pārbaudiet datus.",
+      "name_required": "Lūdzu norādiet vārdu un uzvārdu.",
+      "contact_required": "Lūdzu norādiet tālruni vai e-pastu.",
+      "invalid_email": "Lūdzu pārbaudiet e-pasta adresi.",
+      "invalid_phone": "Lūdzu pārbaudiet tālruņa numuru."
+    },
     "subjectPrefix": "Pieteikums",
     "mailtoOpened": "Atvērām jūsu e-pasta programmu ar sagatavotu vēstuli — lūdzu nospiediet “Sūtīt”. Ja programma neatvērās, rakstiet uz info@jumtueksperti.lv vai zvaniet +371 29268323.",
     "mailtoFiles": "Foto un failus pievienojiet e-pasta vēstulei."
@@ -179,6 +206,6 @@
     "cits": ["Nepieciešama palīdzība pakalpojuma izvēlē", "Cits pakalpojums vai jautājums"]
   }
 }</script>
-<script src="../assets/forms/pieteikums.js?v=20261117" defer></script>
+<script src="../assets/forms/pieteikums.js?v=20261206a" defer></script>
 <script src="../assets/forms/adrese.js?v=20261205j" defer></script>
 </div> </section>

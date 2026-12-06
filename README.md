@@ -18,7 +18,7 @@ The site is plain pre-built HTML/CSS: no build step and no server code. Upload t
 
 ## Before launch
 
-- The service request form (`kontakti/`) sends to the URL in its `data-endpoint` attribute (e.g. a Formspree form). While empty, it opens the visitor's e-mail app with a prepared message. The short "Ātra saziņa" form still posts to `/api/contact`, which does not exist here.
+- The service request form (`kontakti/`) sends to `/php/pieteikums.php` (the form's `data-endpoint`; empty = off, the form then opens the visitor's e-mail app). Flow: create → one upload per file → finalize; without JS the form posts once and gets a 303 to `kontakti/paldies/` (EN `en/contact/thank-you/`). Server code: `php/` (deploy to `public_html/php/`); settings in a config outside `public_html` (see `php/config.example.php`); Turnstile site key = `TURNSTILE_SITE_KEY` in `tools/build-lv.mjs` (empty = off). Test: `bash php/test-pieteikums.sh` (needs php + curl). The short "Ātra saziņa" form still posts to `/api/contact`, which does not exist here.
 - After launch, submit `https://www.jumtueksperti.lv/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
 
 ## Editing pages

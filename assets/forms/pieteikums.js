@@ -1,8 +1,9 @@
 /*
   Pakāpeniskā pieteikuma forma (kontakti/#konsultacijas).
   - Teksti un apakšpakalpojumi: <script type="application/json" id="request-form-config"> lapā.
-  - Iesniegšana: formas atribūts data-endpoint (piem., Formspree adrese). Ja tas ir tukšs,
-    forma atver e-pasta programmu ar sagatavotu vēstuli uz data-mailto adresi.
+  - Iesniegšana: formas atribūts data-endpoint (/php/pieteikums.php): izveidot pieteikumu → augšupielādēt katru failu
+    atsevišķi → pabeigt. Ja data-endpoint ir tukšs, forma atver e-pasta programmu ar sagatavotu vēstuli uz data-mailto adresi.
+  - Turnstile: data-turnstile-key; ja tukšs, skripts netiek ielādēts.
   - Pakalpojumu var iepriekš izvēlēties ar saiti: kontakti/index.html?pakalpojums=apsekosana#konsultacijas
 */
 (function () {
@@ -38,7 +39,9 @@
   const field = (name) => form.elements.namedItem(name);
   const done = document.querySelector("[data-request-done]");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const maxUploadBytes = 20 * 1024 * 1024;
+  const maxFileBytes = 10 * 1024 * 1024;
+  const maxFiles = 20;
+  const keyName = "jebRequestKey";
   const allowedExtensions = ["pdf", "jpg", "jpeg", "png", "heic"];
 
   let current = 0;
@@ -117,6 +120,7 @@
       t.stepOf.replace("{n}", index + 1).replace("{total}", steps.length) + " · " + stepName(index);
     progressBar.style.width = ((index + 1) / steps.length) * 100 + "%";
     if (index === last) {
+      loadTurnstile();
       summary.textContent = [selectedService()?.value, selectedType()?.value].filter(Boolean).join(" · ");
     }
     setStatus("");
@@ -136,7 +140,7 @@
       (file) => !allowedExtensions.includes((file.name.split(".").pop() || "").toLowerCase())
     );
     if (invalid.length) return t.invalidType + " " + invalid.map((file) => file.name).join(", ");
-    if (files.reduce((sum, file) => sum + file.size, 0) > maxUploadBytes) return t.tooLarge;
+    if (files.length > maxFiles) return t.errors.too_many_files;
     return "";
   }
 
@@ -200,8 +204,6 @@
       const fileError = checkFiles();
       if (fileError) return fail(null, fileError);
     }
-    const consent = inputs.find((input) => input.type === "checkbox" && !input.checkValidity());
-    if (consent) return fail(consent, t.consentRequired);
     return true;
   }
 
@@ -288,29 +290,253 @@
     if (input.type !== "radio" && input.type !== "checkbox" && input.hasAttribute("aria-invalid")) clearError(input);
   });
 
+  // ---- Turnstile: logrīks tiek ielādēts un izpildīts tikai pēdējā solī
+  let tsWidget = null;
+  let tsToken = "";
+  let tsWaiters = [];
+  const tsFlush = (value) => tsWaiters.splice(0).forEach((resolve) => resolve(value));
+  function renewTurnstile() {
+    tsToken = "";
+    if (window.turnstile && typeof tsWidget === "string") {
+      window.turnstile.reset(tsWidget);
+      window.turnstile.execute(tsWidget);
+    }
+  }
+  function loadTurnstile() {
+    const siteKey = form.dataset.turnstileKey;
+    if (!siteKey || tsWidget !== null) return;
+    tsWidget = "";
+    const start = () => {
+      tsWidget = window.turnstile.render(find("[data-turnstile]"), {
+        sitekey: siteKey,
+        action: "request",
+        execution: "execute",
+        appearance: "interaction-only",
+        callback: (token) => { tsToken = token; tsFlush(token); },
+        "error-callback": () => tsFlush(""),
+        "expired-callback": renewTurnstile,
+      });
+      window.turnstile.execute(tsWidget);
+    };
+    if (window.turnstile) return start();
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.onload = start;
+    script.onerror = () => tsFlush("");
+    document.head.append(script);
+  }
+  // Atslēgas nav vai pārbaude kavējas: serveris pieņem pieteikumu kā "nepārbaudītu".
+  function turnstileToken() {
+    if (!form.dataset.turnstileKey || tsToken) return Promise.resolve(tsToken);
+    loadTurnstile();
+    return new Promise((resolve) => {
+      tsWaiters.push(resolve);
+      window.setTimeout(() => tsFlush(tsToken), 8000);
+    });
+  }
+
+  // ---- Iesniegšana: izveidot → augšupielādēt failus pa vienam → pabeigt
+  const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  // Atslēga piesaistīta pieteikuma saturam: mainīti dati → jauna atslēga (citādi serveris paturētu vecos datus).
+  let memoryKey = null;
+  function signature(fields) {
+    const text = JSON.stringify(Object.keys(fields).filter((k) => k !== "turnstile").sort().map((k) => [k, fields[k]]));
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  }
+  function submissionKey(fields) {
+    const sig = signature(fields);
+    let saved = memoryKey;
+    try { saved = JSON.parse(sessionStorage.getItem(keyName) || "null"); } catch (error) { /* tālāk: atmiņa */ }
+    if (saved && saved.sig === sig && saved.key) return saved.key;
+    memoryKey = { key: randomKey(), sig };
+    try { sessionStorage.setItem(keyName, JSON.stringify(memoryKey)); } catch (error) { /* tikai atmiņā */ }
+    return memoryKey.key;
+  }
+  function forgetKey() {
+    memoryKey = null;
+    try { sessionStorage.removeItem(keyName); } catch (error) { /* nav svarīgi */ }
+  }
+
+  async function api(action, fields, token, file) {
+    const body = new FormData();
+    body.set("action", action);
+    Object.keys(fields).forEach((key) => body.set(key, fields[key]));
+    if (file) body.set("file", file, "foto");
+    try {
+      const response = await fetch(endpoint(), {
+        method: "POST",
+        body,
+        headers: Object.assign({ Accept: "application/json" }, token ? { "X-Upload-Token": token } : {}),
+      });
+      let json = null;
+      try { json = await response.json(); } catch (error) { /* nav JSON */ }
+      const ok = response.ok && Boolean(json && json.ok);
+      return { ok, status: response.status, error: ok ? "" : (json && json.error) || (response.status === 413 ? "too_large" : "server"), body: json || {} };
+    } catch (error) {
+      return { ok: false, status: 0, error: "network", body: {} };
+    }
+  }
+  const endpoint = () => (form.dataset.endpoint || "").trim();
+
+  function showError(code, id) {
+    const text = (t.errors[code] || t.errors.server) + (id ? " " + t.requestId.replace("{id}", id) : "");
+    const target = { name_required: "name", contact_required: "phone", invalid_phone: "phone", invalid_email: "email" }[code];
+    if (target) return fail(field(target), text);
+    setStatus(text, "error");
+    status.setAttribute("role", "alert");
+    status.tabIndex = -1;
+    status.focus();
+    if (["server", "network", "no_space", "busy", "captcha"].includes(code) && !id) {
+      const link = document.createElement("a");
+      link.href = "mailto:" + form.dataset.mailto + "?subject=" + encodeURIComponent(buildSubject()) + "&body=" + encodeURIComponent(describe(new FormData(form)));
+      link.textContent = " " + t.mailtoLink;
+      status.append(link);
+    }
+    return false;
+  }
+
+  // Jautājums ar pogām (piem., "sūtīt bez šī foto"); atgriež izvēlētās pogas indeksu.
+  function choose(message, labels) {
+    return new Promise((resolve) => {
+      setStatus(message, "error");
+      status.setAttribute("role", "alert");
+      labels.forEach((label, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "button secondary";
+        button.textContent = label;
+        button.addEventListener("click", () => { setStatus(""); resolve(index); });
+        status.append(" ", button);
+      });
+      status.tabIndex = -1;
+      status.focus();
+    });
+  }
+
+  // Foto samazina pārlūkā (~2000 px JPEG); HEIC un PDF – oriģināls. Neizdodas (piem., iOS) → oriģināls, ja ≤ 10 MB.
+  async function prepare(file) {
+    const isImage = /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name);
+    if (isImage) {
+      try {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+        if (blob && blob.size > 0 && (blob.size < file.size || file.type !== "image/jpeg")) return blob;
+      } catch (error) { /* tālāk: oriģināls */ }
+    }
+    return file.size <= maxFileBytes ? file : null;
+  }
+
+  // Izveido pieteikumu (vai ar to pašu atslēgu atjauno marķieri); atbilde: { ok, body: { id, token, status } }.
+  function createRequest(fields) {
+    return api("create", Object.assign({ key: submissionKey(fields) }, fields));
+  }
+
+  async function uploadFile(ctx, blob, n, fields) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await sleep(800 * 2 ** (attempt - 1));
+      let result = await api("upload", { id: ctx.id, n }, ctx.token, blob);
+      if (result.status === 401) {   // marķieris nomainīts: tā pati atslēga → jauns marķieris
+        const again = await createRequest(fields);
+        if (again.ok && again.body.status === "received") return "received";   // jau saglabāts (nepilns)
+        if (again.ok && again.body.token) {
+          ctx.token = again.body.token;
+          result = await api("upload", { id: ctx.id, n }, ctx.token, blob);
+        }
+      }
+      if (result.ok) return "";
+      if (["bad_type", "file_too_large", "total_too_large", "too_many_files", "closed", "no_space", "too_large"].includes(result.error)) return result.error;
+    }
+    return "failed";
+  }
+
+  async function sendRequest(data) {
+    const fields = {};
+    data.forEach((value, key) => {
+      if (typeof value === "string" && value.trim() && key !== "files[]" && key !== "website") fields[key] = value;
+    });
+    fields.turnstile = await turnstileToken();
+    const created = await createRequest(fields);
+    if (!created.ok) {
+      renewTurnstile();   // marķieris ir vienreizējs
+      return showError(created.error);
+    }
+    delete fields.turnstile;
+    const ctx = { id: created.body.id, token: created.body.token };
+    let skipped = 0;
+    if (created.body.status === "received") return finish(ctx.id);
+    const files = Array.from(fileInput.files || []);
+    for (let i = 0; i < files.length; i++) {
+      setStatus(t.uploading.replace("{i}", i + 1).replace("{n}", files.length).replace("{name}", files[i].name));
+      const blob = await prepare(files[i]);
+      let problem = blob ? await uploadFile(ctx, blob, i + 1, fields) : "file_too_large";
+      if (problem === "closed" || problem === "received") return finish(ctx.id);   // pieteikums jau saglabāts
+      if (problem) {
+        const message = t.fileFailed.replace("{name}", files[i].name).replace("{id}", ctx.id) + " " + (t.errors[problem] || "");
+        await choose(message, [t.skipFile]);
+        skipped++;
+      }
+    }
+    setStatus(t.finishing);
+    let last = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await sleep(800 * 2 ** (attempt - 1));
+      last = await api("finalize", { id: ctx.id, skipped }, ctx.token);
+      if (last.status === 401) {
+        const again = await createRequest(fields);
+        if (again.ok && again.body.status === "received") return finish(ctx.id);
+        if (again.ok && again.body.token) { ctx.token = again.body.token; continue; }
+      }
+      if (last.ok || ["closed", "unauthorized"].includes(last.error)) break;
+    }
+    return last.ok || last.error === "closed" ? finish(ctx.id) : showError(last.error, ctx.id);
+  }
+
+  function finish(id) {
+    forgetKey();
+    const idBox = done.querySelector("[data-done-id]");
+    if (idBox) {
+      idBox.hidden = false;
+      idBox.querySelector("strong").textContent = id;
+    }
+    showDone();
+    return true;
+  }
+
+  let sending = false;
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (current !== last) {
       next();
       return;
     }
-    if (!validateStep(last)) return;
+    if (sending || !validateStep(last)) return;
     if (field("website").value) {
       showDone();
       return;
     }
 
     const data = new FormData(form);
-    data.delete("website");
-    if (!(fileInput.files || []).length) data.delete("files");
     Array.from(data.keys()).forEach((key) => {
       if (data.getAll(key).every((value) => typeof value === "string" && !value.trim())) data.delete(key);
     });
-    data.set("subject", buildSubject());
-    data.set("pageUrl", window.location.href);
 
-    const endpoint = (form.dataset.endpoint || "").trim();
-    if (!endpoint) {
+    if (!endpoint()) {
       window.location.href =
         "mailto:" + form.dataset.mailto +
         "?subject=" + encodeURIComponent(buildSubject()) +
@@ -319,19 +545,16 @@
       return;
     }
 
+    sending = true;
     submitButton.disabled = true;
     setStatus(t.sending);
+    status.removeAttribute("role");
     try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        body: data,
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      showDone();
+      await sendRequest(data);
     } catch (error) {
-      setStatus(t.sendError, "error");
+      showError("server");
     } finally {
+      sending = false;
       submitButton.disabled = false;
     }
   });
