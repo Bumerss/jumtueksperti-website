@@ -101,6 +101,24 @@
       });
     });
     step3Title.textContent = isTraining() ? t.step3Training : t.step3Object;
+    applyConditional();
+  }
+
+  // "Pircējs" only for pre-purchase inspection (compared by data-key, never by the translated value);
+  // the renovation year only after "Jā". Hidden choices are disabled, so they are neither validated nor posted.
+  function applyConditional() {
+    const object = !isTraining();
+    const buyer = find("[data-role-buyer] input");
+    const buyerOk = object && selectedService()?.dataset.key === "pirms-iegades";
+    buyer.closest("label").hidden = !buyerOk;
+    buyer.disabled = !buyerOk;
+    if (!buyerOk) buyer.checked = false;
+    const yearBox = find("[data-renov-year]");
+    const year = yearBox.querySelector("input");
+    const yes = object && find("input[name='renovated']:checked")?.dataset.key === "yes";
+    yearBox.hidden = !yes;
+    year.disabled = !yes;
+    if (!yes) year.value = "";
   }
 
   function stepName(index) {
@@ -274,6 +292,7 @@
     const input = event.target;
     if (input.type === "radio" || input.type === "checkbox") clearError(input);
     if (input.name === "service") applyVariant();
+    if (input.name === "renovated") applyConditional();
     if (input === fileInput) {
       const files = Array.from(fileInput.files || []);
       const error = checkFiles();

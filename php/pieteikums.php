@@ -92,7 +92,7 @@ function clean_fields(array $p): array
 {
     $short = ['service' => 100, 'serviceType' => 160, 'buildingType' => 60, 'urgency' => 80, 'location' => 200, 'participants' => 30,
         'organization' => 150, 'period' => 100, 'vzd' => 300, 'vzdUse' => 20, 'vzdYear' => 10, 'vzdFloors' => 10, 'vzdConfirmed' => 2,
-        'clientFloors' => 5, 'clientArea' => 8, 'clientYear' => 5];
+        'clientFloors' => 5, 'clientArea' => 8, 'clientYear' => 5, 'role' => 20, 'renovated' => 10];
     $f = [];
     foreach ($short as $k => $n) {
         $f[$k] = one_line($p[$k] ?? '', $n);
@@ -101,6 +101,8 @@ function clean_fields(array $p): array
         $v = trim((string)($p[$k] ?? ''));
         $f[$k] = preg_match('/^\d{1,20}$/', $v) ? $v : '';
     }
+    $y = trim((string)($p['renovYear'] ?? ''));   // renovation year: exactly four digits, else dropped
+    $f['renovYear'] = preg_match('/^\d{4}$/', $y) ? $y : '';
     $d = is_string($p['description'] ?? null) ? preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $p['description']) : '';
     $f['description'] = mb_substr(trim(str_replace("\r\n", "\n", (string)$d)), 0, 4000);
     return array_filter($f, fn($v) => $v !== '');

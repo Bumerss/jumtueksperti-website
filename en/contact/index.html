@@ -59,6 +59,18 @@
 </div>
 <input type="hidden" name="addressCad" data-addr-out="addressCad"><input type="hidden" name="buildingCad" data-addr-out="buildingCad"><input type="hidden" name="vzd" data-addr-out="vzd"><input type="hidden" name="vzdUse" data-addr-out="vzdUse"><input type="hidden" name="vzdYear" data-addr-out="vzdYear"><input type="hidden" name="vzdFloors" data-addr-out="vzdFloors"><input type="hidden" name="vzdConfirmed" data-addr-out="vzdConfirmed">
 </div>
+<fieldset class="request-fieldset"> <legend>What is your relationship to the property?</legend> <div class="chip-group">
+<label class="chip"><input type="radio" name="role" value="Owner" data-key="owner"><span>Owner</span></label>
+<label class="chip" data-role-buyer><input type="radio" name="role" value="Buyer" data-key="buyer"><span>Buyer</span></label>
+<label class="chip"><input type="radio" name="role" value="Manager" data-key="manager"><span>Manager</span></label>
+<label class="chip"><input type="radio" name="role" value="Other" data-key="other"><span>Other</span></label>
+</div> </fieldset>
+<fieldset class="request-fieldset"> <legend>Has the building had a major renovation?</legend> <div class="chip-group">
+<label class="chip"><input type="radio" name="renovated" value="No" data-key="no"><span>No</span></label>
+<label class="chip"><input type="radio" name="renovated" value="Yes" data-key="yes"><span>Yes</span></label>
+<label class="chip"><input type="radio" name="renovated" value="Not sure" data-key="unknown"><span>Not sure</span></label>
+</div>
+<label data-renov-year><span>Renovation year (if known)</span><input type="number" name="renovYear" inputmode="numeric" min="1900" max="2100"></label> </fieldset>
 <fieldset class="request-fieldset" data-building-type> <legend>Building type *</legend> <div class="chip-group">
 <label class="chip"><input type="radio" name="buildingType" value="Private house" required><span>Private house</span></label>
 <label class="chip"><input type="radio" name="buildingType" value="Apartment building" required><span>Apartment building</span></label>
@@ -164,6 +176,9 @@
     "service": "Pakalpojums",
     "serviceType": "Veids",
     "buildingType": "Building type",
+    "role": "Relation to property",
+    "renovated": "Major renovation",
+    "renovYear": "Renovation year",
     "urgency": "Urgency",
     "location": "Address",
     "buildingCad": "Building cadastral designation",
@@ -292,7 +307,7 @@
     ]
   }
 }</script>
-<script src="../../assets/forms/pieteikums.js?v=20261206a" defer></script>
+<script src="../../assets/forms/pieteikums.js?v=20261206b" defer></script>
 <script src="../../assets/forms/adrese.js?v=20261205j" defer></script>
 </div> </section> <section class="kontakti-second"> <div class="container"> <details class="k-card k-quick"> <summary><h2>Just a question? Send us a short message</h2></summary> <form class="contact-form quick-form" data-quick-form data-locale="lv" novalidate> <div class="form-status" data-quick-status aria-live="polite"></div> <input type="hidden" name="locale" value="lv"> <label> <span>Name *</span> <input name="name" required minlength="2" autocomplete="name"> </label> <label> <span>E-mail *</span> <input type="email" name="email" required autocomplete="email"> </label> <label> <span>Phone</span> <input type="tel" name="phone" autocomplete="tel" inputmode="tel"> </label> <label> <span>Message *</span> <textarea name="message" rows="4" required minlength="10"></textarea> </label> <label class="checkbox-field"> <input type="checkbox" name="consent" required> <span>I agree that my data may be used to contact me about my request.</span> </label> <input class="honeypot" name="website" tabindex="-1" autocomplete="off"> <button class="button dark" type="submit">Send message</button> </form> <script type="module">(function(){const messages = {"required":"Please fill in the required fields.","success":"Message received. We will get back to you as soon as possible.","error":"The message could not be sent. Please contact us by e-mail or phone."};
 

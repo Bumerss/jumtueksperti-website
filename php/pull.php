@@ -78,6 +78,14 @@ const TYPE_MAP = [
     'Cita' => 'cits', 'Other' => 'cits',
 ];
 
+const ROLE_MAP = [
+    'Īpašnieks' => 'ipasnieks', 'Owner' => 'ipasnieks',
+    'Pircējs' => 'pircejs', 'Buyer' => 'pircejs',
+    'Pārvaldnieks' => 'parvaldnieks', 'Manager' => 'parvaldnieks',
+    'Cits' => 'cits', 'Other' => 'cits',
+];
+const RENOV_MAP = ['Nē' => 'no', 'No' => 'no', 'Jā' => 'yes', 'Yes' => 'yes', 'Nezinu' => 'unknown', 'Not sure' => 'unknown'];
+
 /* request.json -> SiteNote format. Pure function; fields stay raw in "fields". */
 function translate(array $r): array
 {
@@ -98,6 +106,20 @@ function translate(array $r): array
     if ($type === null && ($f['buildingType'] ?? '') !== '') {
         $type = 'cits';
         $fallback[] = 'buildingType';
+    }
+    $role = ROLE_MAP[(string)($f['role'] ?? '')] ?? null;
+    if ($role === null && ($f['role'] ?? '') !== '') {
+        $fallback[] = 'role';   // unknown label: omitted
+    }
+    $renov = null;
+    $rk = RENOV_MAP[(string)($f['renovated'] ?? '')] ?? null;
+    if ($rk === null && ($f['renovated'] ?? '') !== '') {
+        $fallback[] = 'renovated';
+    }
+    if ($rk === 'no') {
+        $renov = 'Nav veikta';
+    } elseif ($rk === 'yes') {   // the year only counts after "Jā"
+        $renov = preg_match('/^\d{4}$/', (string)($f['renovYear'] ?? '')) ? (string)$f['renovYear'] : 'Ir veikta, gads nav zināms';
     }
     if ($fallback) {
         error_log('pull.php: mapping fallback id=' . $r['id'] . ' fields=' . implode(',', $fallback));   // label text itself is not logged
@@ -125,6 +147,12 @@ function translate(array $r): array
     }
     if ($type !== null) {
         $o['buildingType'] = $type;
+    }
+    if ($role !== null) {
+        $o['role'] = $role;
+    }
+    if ($renov !== null) {
+        $o['renovation'] = $renov;
     }
     foreach (['addressCad', 'buildingCad', 'clientArea', 'clientFloors', 'clientYear'] as $k) {
         if (($f[$k] ?? '') !== '') {
@@ -209,12 +237,12 @@ function enrich(array $r, string $dbPath): array
         '1.6' => $b ? $auto($cad) : null,
         '1.7' => $auto($parcelArea),
         '1.8' => $auto($owners ? implode(', ', array_keys($owners)) : null),
-        '1.9' => null,    // role is not asked by the form yet (stage 5)
+        '1.9' => ($r['role'] ?? '') === 'pircejs' ? $client($r['contact']['name'] ?? '') : null,   // owners and managers: the report prints "-"
         '1.10' => null,
         '1.11' => null,
         '1.12' => isset($r['clientYear']) ? $client($r['clientYear']) : ($b ? $auto($b['exploit_year']) : null),
         '1.13' => null,
-        '1.14' => null,   // renovation is not asked by the form yet (stage 5)
+        '1.14' => isset($r['renovation']) ? $client($r['renovation']) : null,
         '1.15' => $b ? $auto($b['survey_date']) : null,
     ];
     $r['lines'] = array_filter($lines, fn($v) => $v !== null);

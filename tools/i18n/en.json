@@ -824,5 +824,18 @@
  "Grāmatvedības dokumenti tiek glabāti normatīvajos aktos noteikto termiņu.": "Accounting records are kept for the period required by law.",
  "Tehniskie žurnāli un pieprasījumu biežuma dati tiek glabāti līdz 30 dienām.": "Technical logs and request rate data are kept for up to 30 days.",
  "Ja uzskatāt, ka jūsu dati tiek apstrādāti nelikumīgi, varat iesniegt sūdzību Datu valsts inspekcijā (": "If you believe your data is processed unlawfully, you can file a complaint with the Data State Inspectorate (",
- "www.dvi.gov.lv": "www.dvi.gov.lv"
+ "www.dvi.gov.lv": "www.dvi.gov.lv",
+ "Kas jūs esat objektam?": "What is your relationship to the property?",
+ "Īpašnieks": "Owner",
+ "Pircējs": "Buyer",
+ "Pārvaldnieks": "Manager",
+ "Cits": "Other",
+ "Vai ēkai ir veikts kapitālais remonts?": "Has the building had a major renovation?",
+ "Nē": "No",
+ "Jā": "Yes",
+ "Nezinu": "Not sure",
+ "Remonta gads (ja zināms)": "Renovation year (if known)",
+ "Kas ir objektam": "Relation to property",
+ "Kapitālais remonts": "Major renovation",
+ "Remonta gads": "Renovation year"
 }

@@ -231,6 +231,17 @@ if grep -qi $'^Bcc:' <<<"$ML"; then F=$((F+1)); echo "FAIL: injected Bcc header"
 hasnt "client subject ignored" HACKED "$ML"
 eq "cad non-digits dropped" "" "$(rj "$ID" fields.buildingCad)"; eq "cad digits kept" 0123456789 "$(rj "$ID" fields.addressCad)"
 eq "no client subject field" "" "$(rj "$ID" fields.subject)"
+# role, renovation (stage 5): kept, capped, renovYear exactly four digits
+call -F action=create -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string 'role=Pircējs' --form-string 'renovated=Jā' -F renovYear=2008
+eq "role/renovation create" 200 "$R_CODE"; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token); finalize "$ID" "$TOK"
+eq "role kept" "Pircējs" "$(rj "$ID" fields.role)"; eq "renovated kept" "Jā" "$(rj "$ID" fields.renovated)"; eq "renovYear kept" 2008 "$(rj "$ID" fields.renovYear)"
+ML=$(cat "$INBOX/mail.log")
+has "mail lists role" "Kas ir objektam: Pircējs" "$ML"; has "mail lists renovation" "Kapitālais remonts: Jā" "$ML"; has "mail lists year" "Remonta gads: 2008" "$ML"
+call -F action=create -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string "role=$(head -c 40 /dev/zero | tr '\0' 'r')" --form-string "renovated=$(head -c 30 /dev/zero | tr '\0' 'n')" -F renovYear=20x8
+ID=$(jv "$R_BODY" id)
+eq "role capped at 20" 20 "$(v=$(rj "$ID" fields.role); echo ${#v})"; eq "renovated capped at 10" 10 "$(v=$(rj "$ID" fields.renovated); echo ${#v})"
+eq "renovYear non-digits dropped" "" "$(rj "$ID" fields.renovYear)"
+for y in 123 12345 " 2008x" "-2008"; do call -F action=create -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string "renovYear=$y"; eq "renovYear '$y' dropped" "" "$(rj "$(jv "$R_BODY" id)" fields.renovYear)"; done
 hasnt "subject has no name" Eve "$(grep -i '^Subject:' <<<"$ML")"
 has "From is configured address" "<info@example.test>" "$(grep -i '^From:' <<<"$ML")"
 hasnt "customer address not in From" eve@example.com "$(grep -i '^From:' <<<"$ML")"

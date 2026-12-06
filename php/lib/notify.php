@@ -47,7 +47,8 @@ function mail_text(array $r): string
     $f = $r['fields'] ?? [];
     $c = $r['contact'] ?? [];
     $lab = ['service' => 'Pakalpojums', 'serviceType' => 'Veids', 'buildingType' => 'Ēkas veids', 'urgency' => 'Steidzamība',
-        'location' => 'Adrese', 'participants' => 'Dalībnieki', 'organization' => 'Organizācija', 'period' => 'Vēlamais laiks'];
+        'location' => 'Adrese', 'participants' => 'Dalībnieki', 'organization' => 'Organizācija', 'period' => 'Vēlamais laiks',
+        'role' => 'Kas ir objektam', 'renovated' => 'Kapitālais remonts', 'renovYear' => 'Remonta gads'];
     $o = ['Pieteikums ' . $r['id'], ''];
     if (!empty($r['flags']['incomplete'])) {
         $o[] = '! NEPILNS: augšupielāde netika pabeigta, faili var būt nepilni.';

@@ -59,6 +59,18 @@
 </div>
 <input type="hidden" name="addressCad" data-addr-out="addressCad"><input type="hidden" name="buildingCad" data-addr-out="buildingCad"><input type="hidden" name="vzd" data-addr-out="vzd"><input type="hidden" name="vzdUse" data-addr-out="vzdUse"><input type="hidden" name="vzdYear" data-addr-out="vzdYear"><input type="hidden" name="vzdFloors" data-addr-out="vzdFloors"><input type="hidden" name="vzdConfirmed" data-addr-out="vzdConfirmed">
 </div>
+<fieldset class="request-fieldset"> <legend>Kas jūs esat objektam?</legend> <div class="chip-group">
+<label class="chip"><input type="radio" name="role" value="Īpašnieks" data-key="owner"><span>Īpašnieks</span></label>
+<label class="chip" data-role-buyer><input type="radio" name="role" value="Pircējs" data-key="buyer"><span>Pircējs</span></label>
+<label class="chip"><input type="radio" name="role" value="Pārvaldnieks" data-key="manager"><span>Pārvaldnieks</span></label>
+<label class="chip"><input type="radio" name="role" value="Cits" data-key="other"><span>Cits</span></label>
+</div> </fieldset>
+<fieldset class="request-fieldset"> <legend>Vai ēkai ir veikts kapitālais remonts?</legend> <div class="chip-group">
+<label class="chip"><input type="radio" name="renovated" value="Nē" data-key="no"><span>Nē</span></label>
+<label class="chip"><input type="radio" name="renovated" value="Jā" data-key="yes"><span>Jā</span></label>
+<label class="chip"><input type="radio" name="renovated" value="Nezinu" data-key="unknown"><span>Nezinu</span></label>
+</div>
+<label data-renov-year><span>Remonta gads (ja zināms)</span><input type="number" name="renovYear" inputmode="numeric" min="1900" max="2100"></label> </fieldset>
 <fieldset class="request-fieldset" data-building-type> <legend>Ēkas veids *</legend> <div class="chip-group">
 <label class="chip"><input type="radio" name="buildingType" value="Privātmāja" required><span>Privātmāja</span></label>
 <label class="chip"><input type="radio" name="buildingType" value="Daudzdzīvokļu nams" required><span>Daudzdzīvokļu nams</span></label>
@@ -159,6 +171,9 @@
     "service": "Pakalpojums",
     "serviceType": "Veids",
     "buildingType": "Ēkas veids",
+    "role": "Kas ir objektam",
+    "renovated": "Kapitālais remonts",
+    "renovYear": "Remonta gads",
     "urgency": "Steidzamība",
     "location": "Adrese",
     "buildingCad": "Ēkas kadastra apzīmējums",
@@ -206,6 +221,6 @@
     "cits": ["Nepieciešama palīdzība pakalpojuma izvēlē", "Cits pakalpojums vai jautājums"]
   }
 }</script>
-<script src="../assets/forms/pieteikums.js?v=20261206a" defer></script>
+<script src="../assets/forms/pieteikums.js?v=20261206b" defer></script>
 <script src="../assets/forms/adrese.js?v=20261205j" defer></script>
 </div> </section>
