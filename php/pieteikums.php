@@ -80,7 +80,7 @@ function emit_page(string $err, string $loc, ?callable $after = null): never
 {
     $t = PAGE_TEXT[$loc];
     $msg = htmlspecialchars($t[$err] ?? $t['default'], ENT_QUOTES);
-    $mail = (string)cfg('info_email', '');
+    $mail = (string)cfg('info_email', 'info@jumtueksperti.lv');
     $tel = (string)cfg('office_phone', '+371 29268323');
     $form = $loc === 'en' ? '/en/contact/#konsultacijas' : '/kontakti/#konsultacijas';
     $html = '<!doctype html><html lang="' . $loc . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'

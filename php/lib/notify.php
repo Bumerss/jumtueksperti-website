@@ -12,7 +12,7 @@ function send_mail(string $to, string $subject, string $body, string $replyTo = 
         $m = new PHPMailer\PHPMailer\PHPMailer(true);
         $m->CharSet = 'UTF-8';
         $m->Timeout = (int)cfg('smtp_timeout', 5);
-        $m->setFrom((string)cfg('mail_from', ''), (string)cfg('mail_from_name', 'Jumtu ekspertīžu birojs'));
+        $m->setFrom((string)cfg('mail_from', 'info@jumtueksperti.lv'), (string)cfg('mail_from_name', 'Jumtu ekspertīžu birojs'));
         $m->addAddress($to);
         if ($replyTo !== '') {
             $m->addReplyTo($replyTo);   // validated + encoded by PHPMailer, never From
@@ -125,7 +125,7 @@ function notify_request(string $id): void
         }
         $subject = 'Pieteikums ' . $id . (!empty($r['flags']['incomplete']) ? ' (nepilns)' : '') . (!empty($r['flags']['unverified']) ? ' [nepārbaudīts]' : '');
         $reply = (string)($r['contact']['email'] ?? '');
-        if (!send_mail((string)cfg('info_email', ''), $subject, mail_text($r), $reply)) {
+        if (!send_mail((string)cfg('info_email', 'info@jumtueksperti.lv'), $subject, mail_text($r), $reply)) {
             @touch($fail);
             logev($id, 'notify', 'pending');
             return;

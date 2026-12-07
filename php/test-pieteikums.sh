@@ -215,7 +215,7 @@ eq "no-JS mails sent" 2 "$(mails)"
 nojs $W -F name="Anna" -F phone=+37120000001 -F locale=en "-F" "files[]=@$PNG"
 eq "no-JS EN location" /en/contact/thank-you/ "$R_LOC"
 nojs $W -F name="Anna" -F locale=en
-eq "no-JS error 422" 422 "$R_CODE"; has "error page EN" 'lang="en"' "$R_BODY"; has "error page alert" 'role="alert"' "$R_BODY"; has "error page phone" "tel:" "$R_BODY"
+eq "no-JS error 422" 422 "$R_CODE"; has "error page EN" 'lang="en"' "$R_BODY"; has "error page alert" 'role="alert"' "$R_BODY"; has "error page phone" "tel:" "$R_BODY"; has "error page mailto" "mailto:expert@example.test" "$R_BODY"
 nojs $W -F name="Anna" -F locale=lv
 has "error page LV" 'lang="lv"' "$R_BODY"
 reset; over '{"turnstile_secret":"MOCKSECRET"}'
