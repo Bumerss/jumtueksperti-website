@@ -43,15 +43,46 @@
   const maxFiles = 20;
   const keyName = "jebRequestKey";
   const allowedExtensions = ["pdf", "jpg", "jpeg", "png", "heic"];
+  const pricing = config.pricing || { show: false, tierDays: { steidzamiMax: 1, ekspressMax: 5 } };
 
   let current = 0;
   let renderedFor = "";
   let pointerChoice = false;
   let advanceTimer = 0;
+  let serverWaiver = false;   // server asked for the waiver: keep the box until "when"/date changes (device-date fallback can disagree with Riga)
 
   const selectedService = () => find("input[name='service']:checked");
   const selectedType = () => find("input[name='serviceType']:checked");
   const isTraining = () => selectedService()?.dataset.key === "apmacibas";
+
+  // "Kad?": datumi pēc Rīgas laika; dienu starpība UTC dienās (bez vasaras laika kļūdas). Formāti: GGGG-MM-DD vai DD.MM.GGGG.
+  const rigaToday = () => {
+    const local = new Date();
+    const fallback = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
+    try {
+      const p = Object.fromEntries(
+        new Intl.DateTimeFormat("en", { timeZone: "Europe/Riga", year: "numeric", month: "2-digit", day: "2-digit" })
+          .formatToParts(local).map((x) => [x.type, x.value])
+      );
+      const text = `${p.year}-${p.month}-${p.day}`;
+      return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : fallback;
+    } catch (error) {
+      return fallback;   // vecs pārlūks bez Intl laika joslām: vietējais datums
+    }
+  };
+  const dayNumber = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000;
+  const addDays = (iso, n) => new Date((dayNumber(iso) + n) * 86400000).toISOString().slice(0, 10);
+  function parseDate(value) {
+    const text = String(value || "").trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text) || /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
+    if (!m) return "";
+    const [y, mo, d] = text.includes("-") ? [m[1], m[2], m[3]] : [m[3], m[2], m[1]];
+    const date = new Date(Date.UTC(+y, +mo - 1, +d));
+    const ok = date.getUTCFullYear() === +y && date.getUTCMonth() === +mo - 1 && date.getUTCDate() === +d;
+    return ok ? `${y}-${mo}-${d}` : "";
+  }
+  const tierKey = (lead) =>
+    lead <= pricing.tierDays.steidzamiMax ? "Steidzami" : lead <= pricing.tierDays.ekspressMax ? "Ekspress" : "Standarta";
 
   function setStatus(message, type) {
     status.textContent = message || "";
@@ -119,6 +150,31 @@
     yearBox.hidden = !yes;
     year.disabled = !yes;
     if (!yes) year.value = "";
+
+    // "Kad?": datuma lauks tikai pie "Konkrētā datumā"; atteikuma atzīme, ja apmeklējums var notikt 14 dienu laikā.
+    const when = object ? find("input[name='when']:checked")?.value : "";
+    const dateBox = find("[data-when-date]");
+    const dateInput = dateBox.querySelector("input");
+    const isDate = when === "date";
+    dateBox.hidden = !isDate;
+    dateInput.disabled = !isDate;
+    if (!isDate) dateInput.value = "";
+    const today = rigaToday();
+    dateInput.min = today;
+    dateInput.max = addDays(today, 90);
+    const iso = isDate ? parseDate(dateInput.value) : "";
+    const lead = iso ? dayNumber(iso) - dayNumber(today) : null;
+    const waiverBox = find("[data-waiver]");
+    const waiver = waiverBox.querySelector("input");
+    const needWaiver = object && (serverWaiver || when === "asap" || when === "flex" || (isDate && (lead === null || lead <= 14)));
+    waiverBox.hidden = !needWaiver;
+    waiver.disabled = !needWaiver;
+    if (!needWaiver) { waiver.checked = false; clearError(waiver); }
+    if (!isDate) clearError(dateInput);
+    const key = when === "asap" ? "Steidzami" : when === "flex" ? "Elastigs" : lead !== null && lead >= 0 && lead <= 90 ? tierKey(lead) : "";
+    const hint = find("[data-when-hint]");
+    const price = key && pricing.show && pricing.prices ? pricing.prices[key.toLowerCase()] : null;
+    hint.textContent = key ? t["tier" + key] + (price ? " · " + price + " €" : "") : "";
   }
 
   function stepName(index) {
@@ -209,10 +265,22 @@
       (input) => !input.disabled && input.type !== "hidden" && input.type !== "file"
     );
     for (const input of inputs) {
-      if (input.type === "checkbox" || input.checkValidity()) continue;
+      if (input.type === "checkbox" || input.name === "preferredDate" || input.checkValidity()) continue;
+      if (input.name === "when") return fail(input, t.whenRequired);
       if (input.type === "radio") return fail(input, t.chooseOne);
       if (input.type === "email") return fail(input, t.invalidEmail);
       return fail(input, t.required);
+    }
+    if (index === 2 && !isTraining()) {
+      applyConditional();   // min/max un atzīme pēc šodienas datuma
+      const date = field("preferredDate");
+      if (!date.disabled) {
+        const iso = parseDate(date.value);
+        const lead = iso ? dayNumber(iso) - dayNumber(rigaToday()) : -1;
+        if (!(lead >= 0 && lead <= 90)) return fail(date, t.dateInvalid);   // arī NaN
+      }
+      const waiver = field("waiver");
+      if (!waiver.disabled && !waiver.checked) return fail(waiver, t.waiverRequired);
     }
     if (index === last) {
       const phone = field("phone");
@@ -249,7 +317,8 @@
   function describe(data) {
     return Object.keys(config.labels)
       .map((key) => {
-        const value = data.get(key);
+        let value = data.get(key);
+        if (key === "when" && value) value = find("input[name='when']:checked")?.nextElementSibling?.textContent;
         return typeof value === "string" && value.trim() ? config.labels[key] + ": " + value.trim() : "";
       })
       .filter(Boolean)
@@ -292,7 +361,8 @@
     const input = event.target;
     if (input.type === "radio" || input.type === "checkbox") clearError(input);
     if (input.name === "service") applyVariant();
-    if (input.name === "renovated") applyConditional();
+    if (input.name === "when" || input.name === "preferredDate") serverWaiver = false;
+    if (input.name === "renovated" || input.name === "when" || input.name === "preferredDate") applyConditional();
     if (input === fileInput) {
       const files = Array.from(fileInput.files || []);
       const error = checkFiles();
@@ -307,6 +377,7 @@
   form.addEventListener("input", (event) => {
     const input = event.target;
     if (input.type !== "radio" && input.type !== "checkbox" && input.hasAttribute("aria-invalid")) clearError(input);
+    if (input.name === "preferredDate") applyConditional();
   });
 
   // ---- Turnstile: logrīks tiek ielādēts un izpildīts tikai pēdējā solī
@@ -405,6 +476,17 @@
     const text = (t.errors[code] || t.errors.server) + (id ? " " + t.requestId.replace("{id}", id) : "");
     const target = { name_required: "name", contact_required: "phone", invalid_phone: "phone", invalid_email: "email" }[code];
     if (target) return fail(field(target), text);
+    const whenTarget = { when_required: "when", date_invalid: "preferredDate", waiver_required: "waiver" }[code];
+    if (whenTarget) {
+      goTo(2, false);
+      if (code === "waiver_required") {   // serveris prasa atzīmi vienmēr: parādām un ieslēdzam
+        serverWaiver = true;
+        const box = find("[data-waiver]");
+        box.hidden = false;
+        box.querySelector("input").disabled = false;
+      }
+      return fail(find(`input[name='${whenTarget}']`), text);
+    }
     setStatus(text, "error");
     status.setAttribute("role", "alert");
     status.tabIndex = -1;
@@ -544,7 +626,13 @@
       next();
       return;
     }
-    if (sending || !validateStep(last)) return;
+    if (sending) return;
+    if (!isTraining() && !validateStep(2)) {   // šodiena varēja mainīties kopš 3. soļa
+      goTo(2, true);
+      validateStep(2);
+      return;
+    }
+    if (!validateStep(last)) return;
     if (field("website").value) {
       showDone();
       return;

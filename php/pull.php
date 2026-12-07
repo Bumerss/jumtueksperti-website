@@ -97,7 +97,10 @@ function translate(array $r): array
         $svc = 'cits';
         $fallback[] = 'service';
     }
-    $urg = URGENCY_MAP[(string)($f['urgency'] ?? '')] ?? null;
+    $when = (string)($f['when'] ?? '');
+    $prefDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($f['preferredDate'] ?? '')) ? (string)$f['preferredDate'] : '';
+    $newWhen = $when === 'asap' || $when === 'flex' || ($when === 'date' && $prefDate !== '');   // stage 7A fields win over the old label
+    $urg = $newWhen ? ['asap' => 'now', 'date' => 'deadline', 'flex' => 'planned'][$when] : (URGENCY_MAP[(string)($f['urgency'] ?? '')] ?? null);
     if ($urg === null) {
         $urg = 'planned';
         $fallback[] = 'urgency';
@@ -143,7 +146,14 @@ function translate(array $r): array
         'locale' => (string)($r['locale'] ?? ''),
     ];
     if ($urg === 'deadline') {
-        $o['deadline'] = gmdate('Y-m-d', $created + 14 * 86400);
+        $o['deadline'] = $newWhen ? $prefDate : gmdate('Y-m-d', $created + 14 * 86400);
+    }
+    $t = is_array($r['tier'] ?? null) ? $r['tier'] : [];
+    if (is_string($t['tier'] ?? null) && $t['tier'] !== '') {
+        $o['tier'] = $t['tier'];
+    }
+    if (isset($t['priceTableVersion']) && is_numeric($t['priceShown'] ?? null)) {   // only while prices are on
+        $o['price'] = ['shown' => $t['priceShown'] + 0, 'version' => (int)$t['priceTableVersion']];
     }
     if ($type !== null) {
         $o['buildingType'] = $type;

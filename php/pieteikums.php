@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/lib/util.php';
 require __DIR__ . '/lib/notify.php';
+require __DIR__ . '/lib/tier.php';
 
 ini_set('display_errors', '0');
 ignore_user_abort(true);
@@ -16,18 +17,27 @@ ignore_user_abort(true);
 const HTTP = ['bad_request' => 400, 'bad_origin' => 403, 'unauthorized' => 401, 'not_found' => 404, 'closed' => 409, 'busy' => 503,
     'rate_limited' => 429, 'captcha' => 403, 'too_large' => 413, 'file_too_large' => 413, 'total_too_large' => 413,
     'too_many_files' => 422, 'bad_type' => 415, 'no_space' => 507, 'server' => 500, 'method' => 405,
-    'name_required' => 422, 'contact_required' => 422, 'invalid_email' => 422, 'invalid_phone' => 422];
+    'name_required' => 422, 'contact_required' => 422, 'invalid_email' => 422, 'invalid_phone' => 422,
+    'when_required' => 422, 'date_invalid' => 422, 'waiver_required' => 422, 'price_changed' => 409];
 
 const PAGE_TEXT = [
     'lv' => ['h' => 'Pieteikumu neizdevās nosūtīt', 'back' => 'Atpakaļ uz formu', 'call' => 'Lūdzu zvaniet vai rakstiet:',
         'name_required' => 'Lūdzu norādiet vārdu.', 'contact_required' => 'Lūdzu norādiet tālruni vai e-pastu.',
         'invalid_email' => 'Lūdzu pārbaudiet e-pasta adresi.', 'invalid_phone' => 'Lūdzu pārbaudiet tālruņa numuru.',
+        'when_required' => 'Izvēlieties, kad vēlaties apsekošanu.',
+        'date_invalid' => 'Lūdzu ievadiet datumu (GGGG-MM-DD vai DD.MM.GGGG) no šodienas līdz 90 dienām.',
+        'waiver_required' => 'Lūdzu apstipriniet, ka apmeklējums var notikt atteikuma termiņā.',
+        'price_changed' => 'Cena ir mainījusies, lūdzu pārlādējiet lapu.',
         'rate_limited' => 'Pārāk daudz mēģinājumu. Lūdzu mēģiniet vēlāk.', 'too_large' => 'Faili kopā ir pārāk lieli (līdz 20 MB).',
         'captcha' => 'Pārbaude neizdevās. Lūdzu mēģiniet vēlreiz.', 'bad_origin' => 'Pieprasījums noraidīts.',
         'default' => 'Radās kļūda. Pieteikums netika saglabāts.'],
     'en' => ['h' => 'The request could not be sent', 'back' => 'Back to the form', 'call' => 'Please call or write:',
         'name_required' => 'Please enter your name.', 'contact_required' => 'Please enter a phone number or e-mail.',
         'invalid_email' => 'Please check the e-mail address.', 'invalid_phone' => 'Please check the phone number.',
+        'when_required' => 'Please choose when you would like the inspection.',
+        'date_invalid' => 'Please enter a date (YYYY-MM-DD or DD.MM.YYYY) from today up to 90 days ahead.',
+        'waiver_required' => 'Please confirm that the visit may take place within the withdrawal period.',
+        'price_changed' => 'The price has changed, please reload the page.',
         'rate_limited' => 'Too many attempts. Please try again later.', 'too_large' => 'The files are too large (up to 20 MB in total).',
         'captcha' => 'Verification failed. Please try again.', 'bad_origin' => 'Request rejected.',
         'default' => 'Something went wrong. The request was not saved.'],
@@ -88,7 +98,12 @@ function one_line(mixed $v, int $max): string
     return mb_substr(trim((string)$v), 0, $max);
 }
 
-function clean_fields(array $p): array
+function riga_today(): DateTimeImmutable
+{
+    return new DateTimeImmutable('today', new DateTimeZone('Europe/Riga'));
+}
+
+function clean_fields(array $p, DateTimeImmutable $today): array
 {
     $short = ['service' => 100, 'serviceType' => 160, 'buildingType' => 60, 'urgency' => 80, 'location' => 200, 'participants' => 30,
         'organization' => 150, 'period' => 100, 'vzd' => 300, 'vzdUse' => 20, 'vzdYear' => 10, 'vzdFloors' => 10, 'vzdConfirmed' => 2,
@@ -103,8 +118,18 @@ function clean_fields(array $p): array
     }
     $y = trim((string)($p['renovYear'] ?? ''));   // renovation year: exactly four digits, else dropped
     $f['renovYear'] = preg_match('/^\d{4}$/', $y) ? $y : '';
+    $w = trim(str1($p['when'] ?? ''));   // stage 7A: when = asap|date|flex, preferredDate only with date, waiver "1"
+    $f['when'] = in_array($w, ['asap', 'date', 'flex'], true) ? $w : '';
+    $pd = $w === 'date' ? parse_date(str1($p['preferredDate'] ?? '')) : null;
+    $f['preferredDate'] = $pd !== null && ($n = lead_days($pd, $today)) >= 0 && $n <= 90 ? $pd : '';
+    $f['waiver'] = trim(str1($p['waiver'] ?? '')) === '1' ? '1' : '';
+    $v = trim(str1($p['priceTableVersion'] ?? ''));
+    $f['priceTableVersion'] = preg_match('/^\d{1,6}$/', $v) ? $v : '';
     $d = is_string($p['description'] ?? null) ? preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $p['description']) : '';
     $f['description'] = mb_substr(trim(str_replace("\r\n", "\n", (string)$d)), 0, 4000);
+    if (is_training($f)) {   // no-JS posts the hidden object block too: the training variant has no "Kad?"
+        $f['when'] = $f['preferredDate'] = $f['waiver'] = '';
+    }
     return array_filter($f, fn($v) => $v !== '');
 }
 
@@ -160,6 +185,11 @@ function do_create(array $p, bool $nojs, string $loc): array
     }
     if ($phone !== '' && (!preg_match('/^[0-9+()\-. \/]{6,40}$/', $phone) || strlen(preg_replace('/\D/', '', $phone)) < 6)) {
         return fail('invalid_phone');
+    }
+    $today = riga_today();
+    $pc = pricing_norm(pricing_raw());
+    if ($e = when_error(['service' => one_line($p['service'] ?? '', 100)] + $p, $today, $pc)) {
+        return fail($e);
     }
     $key = $nojs ? bin2hex(random_bytes(16)) : (string)($p['key'] ?? '');
     if (!preg_match('/^[A-Za-z0-9_-]{22,64}$/', $key)) {
@@ -230,10 +260,15 @@ function do_create(array $p, bool $nojs, string $loc): array
             return fail('server');
         }
         $tok = bin2hex(random_bytes(32));
+        $cf = clean_fields($p, $today);
+        $tr = tier($cf, $today, $pc);
         $r = ['v' => 1, 'id' => $id, 'status' => 'uploading', 'flags' => ['incomplete' => false, 'notify_pending' => false, 'unverified' => $unverified],
             'finalized' => false, 'locale' => $loc, 'created' => time(), 'token_hash' => hash('sha256', $tok),
-            'contact' => ['name' => $name, 'phone' => $phone, 'email' => $email], 'fields' => clean_fields($p), 'files' => [],
+            'contact' => ['name' => $name, 'phone' => $phone, 'email' => $email], 'fields' => $cf, 'files' => [],
             'files_skipped' => 0, 'files_rejected' => 0, 'confirm_sent' => false];
+        if ($tr !== null) {
+            $r['tier'] = $tr;
+        }
         $rl = lock_open("$dir/request.lock");
         $ok = $rl && req_save($dir, $r) && jwrite($idxFile, ['key' => $kh, 'id' => $id, 'token_hash' => $r['token_hash'], 'created' => time()]);
         lock_close($rl);

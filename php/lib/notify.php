@@ -42,6 +42,16 @@ function send_mail(string $to, string $subject, string $body, string $replyTo = 
     }
 }
 
+const TIER_LV = ['steidzami' => 'Steidzami (0–1 diena)', 'ekspress' => 'Ekspress (2–5 dienas)', 'standarta' => 'Standarta (6 dienas un vairāk)',
+    'elastigs' => 'Elastīgs (6–14 dienas)'];
+const TIER_EN = ['steidzami' => 'Urgent (0–1 day)', 'ekspress' => 'Express (2–5 days)', 'standarta' => 'Standard (6 days or more)',
+    'elastigs' => 'Flexible (6–14 days)'];
+// WAIVER v1 (DRAFT, lawyer): same text in tools/content/kontakti-request.html + tools/i18n/en.json; bump WAIVER_VERSION (lib/tier.php) on any change.
+const WAIVER_TEXT = [
+    'lv' => 'Ja apmeklējums notiek 14 dienu laikā, pieprasu to veikt pirms atteikuma termiņa beigām un apzinos, ka pēc apmeklējuma veikšanas zaudēju atteikuma tiesības.',
+    'en' => 'If the visit takes place within 14 days, I request that it be carried out before the withdrawal period ends and I acknowledge that I lose my right of withdrawal once the visit has been carried out.',
+];
+
 function mail_text(array $r): string
 {
     $f = $r['fields'] ?? [];
@@ -60,6 +70,17 @@ function mail_text(array $r): string
         if (($f[$k] ?? '') !== '') {
             $o[] = "$t: " . $f[$k];
         }
+    }
+    $w = (string)($f['when'] ?? '');
+    if ($w !== '') {
+        $o[] = 'Kad: ' . (['asap' => 'Pēc iespējas ātrāk', 'flex' => 'Nav steidzami (elastīgi)'][$w] ?? (string)($f['preferredDate'] ?? ''));
+    }
+    $t = is_array($r['tier'] ?? null) ? $r['tier'] : [];
+    if (isset(TIER_LV[$t['tier'] ?? ''])) {
+        $o[] = 'Līmenis: ' . TIER_LV[$t['tier']] . (is_numeric($t['priceShown'] ?? null) ? ', cena ' . $t['priceShown'] . ' € (v' . (int)($t['priceTableVersion'] ?? 0) . ')' : '');
+    }
+    if (!empty($t['waiver']['needed'])) {
+        $o[] = 'Atteikuma tiesību atteikums: apstiprināts (formulējums v' . (int)($t['waiver']['v'] ?? 0) . ')';
     }
     foreach (['addressCad', 'buildingCad'] as $k) {
         if (($f[$k] ?? '') !== '') {
@@ -124,9 +145,22 @@ function notify_request(string $id): void
         if ($confirm) {   // customer copy: no free text, not even the name
             $en = ($r['locale'] ?? 'lv') === 'en';
             $tel = (string)cfg('office_phone', '+371 29268323');
+            $t = is_array($r['tier'] ?? null) ? $r['tier'] : [];
+            $price = '';
+            if (isset(TIER_LV[$t['tier'] ?? ''])) {   // object requests only; training has no tier
+                $shown = is_numeric($t['priceShown'] ?? null);
+                $price = $en
+                    ? ($shown ? 'Price: ' . $t['priceShown'] . ' EUR incl. VAT (' . TIER_EN[$t['tier']] . "). The price is valid at the time the request was submitted. The request is not confirmed until the expert has confirmed it.\n"
+                        : "The expert will agree the price with you before the visit.\n")
+                    : ($shown ? 'Cena: ' . $t['priceShown'] . ' € ar PVN (' . TIER_LV[$t['tier']] . "). Cena ir spēkā pieteikuma iesniegšanas brīdī. Pieteikums nav apstiprināts, kamēr eksperts to nav apstiprinājis.\n"
+                        : "Cenu eksperts saskaņos pirms apmeklējuma.\n");
+                if (!empty($t['waiver']['needed'])) {
+                    $price .= WAIVER_TEXT[$en ? 'en' : 'lv'] . "\n";
+                }
+            }
             $body = $en
-                ? "Thank you, your request has been received.\nRequest no.: $id\nWe will contact you as soon as possible. In urgent cases call $tel.\n\nJumtu ekspertīžu birojs\n"
-                : "Paldies, pieteikums saņemts.\nPieteikuma Nr.: $id\nSazināsimies ar jums pēc iespējas drīz. Steidzamos gadījumos zvaniet $tel.\n\nJumtu ekspertīžu birojs\n";
+                ? "Thank you, your request has been received.\nRequest no.: $id\n{$price}We will contact you as soon as possible. In urgent cases call $tel.\n\nJumtu ekspertīžu birojs\n"
+                : "Paldies, pieteikums saņemts.\nPieteikuma Nr.: $id\n{$price}Sazināsimies ar jums pēc iespējas drīz. Steidzamos gadījumos zvaniet $tel.\n\nJumtu ekspertīžu birojs\n";
             send_mail((string)$r['contact']['email'], $en ? "Request $id received" : "Pieteikums $id saņemts", $body);
         }
     } finally {

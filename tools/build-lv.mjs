@@ -919,20 +919,24 @@ const KONTAKTI_QUICK = (quickForm) => ` <section class="kontakti-second"> <div c
 // Cloudflare Turnstile vietnes (publiskā) atslēga pieteikuma formai; tukša = logrīks izslēgts. Slepenā atslēga ir tikai php/config.php.
 // Pārbaudes atslēga, kas vienmēr der: 1x00000000000000000000AA
 const TURNSTILE_SITE_KEY = "0x4AAAAAAGi0w9phfCxUJtY4";
+// Cenu tabula (7A): cenas paslēptas (show:false). Ieslēgšana = šeit + php/config.php (show_prices, prices, price_table_version) + pārbūve, vienā izlaidumā.
+const PRICING = { version: 1, show: false, prices: { steidzami: null, ekspress: null, standarta: null, elastigs: null }, tierDays: { steidzamiMax: 1, ekspressMax: 5 } };
+const PRICE_NOTE = PRICING.show ? "Cena ir spēkā pieteikuma iesniegšanas brīdī. Pieteikums nav apstiprināts, kamēr eksperts to nav apstiprinājis." : "Cenu eksperts saskaņos pirms apmeklējuma.";
+const priceFill = (html) => html.replace("%%PRICE_VERSION%%", String(PRICING.version)).replace("%%PRICING_JSON%%", JSON.stringify({ version: PRICING.version, show: PRICING.show, ...(PRICING.show ? { prices: PRICING.prices } : {}), tierDays: PRICING.tierDays })).replaceAll("%%PRICE_NOTE%%", PRICE_NOTE);
 const FORM_CSS = '<link rel="stylesheet" href="../assets/forms/pieteikums.css?v=20261206a">';
 const NOSCRIPT_FORM = '<noscript><style>.request-form [data-step],.request-form [data-variant]{display:block!important}.request-form [data-progress],.request-form [data-next],.request-form [data-back],.request-form .request-summary{display:none!important}.request-form [data-submit]{display:inline-flex!important}.request-form .request-step+.request-step{margin-top:28px}</style></noscript>';
 const KONTAKTI_DESC ="Pieteikt jumta vai ēkas tehnisko apsekošanu, būvuzraudzību, noplūžu pārbaudi, projektu izvērtēšanu, konsultāciju vai apmācības.";
 
 writePage("kontakti/index.html", {
   lvPath: "kontakti/", title: "Kontakti", description: KONTAKTI_DESC,
-  main: () => KONTAKTI_TOP() + " " + content("kontakti-request.html").replace("%%TURNSTILE_KEY%%", TURNSTILE_SITE_KEY) + KONTAKTI_QUICK(content("kontakti-quick-form.html")),
+  main: () => KONTAKTI_TOP() + " " + priceFill(content("kontakti-request.html")).replace("%%TURNSTILE_KEY%%", TURNSTILE_SITE_KEY) + KONTAKTI_QUICK(content("kontakti-quick-form.html")),
   jsonld: ldOf("kontakti"), extraHead: FORM_CSS + NOSCRIPT_FORM,
 });
 
 // Paldies lapa: uz to novirza php/pieteikums.php pēc pieteikuma bez JavaScript
 writePage("kontakti/paldies/index.html", {
   lvPath: "kontakti/paldies/", title: "Paldies, pieteikums saņemts", description: "Pieteikums saņemts. Sazināsimies ar jums pēc iespējas drīz.",
-  main: () => content("kontakti-paldies.html"), extraHead: FORM_CSS.replace("../assets", "../../assets"), noindex: true,
+  main: () => priceFill(content("kontakti-paldies.html")), extraHead: FORM_CSS.replace("../assets", "../../assets"), noindex: true,
 });
 
 writePage("privatuma-politika/index.html", {

@@ -66,7 +66,10 @@ call() {
   out=$(curl -s -m 60 -w '\n%{http_code}' -H 'Accept: application/json' -H "Origin: ${ORIGIN:-http://127.0.0.1:$PORT}" "$@" "${EP:-$URL}")
   R_CODE=${out##*$'\n'}; R_BODY=${out%$'\n'*}
 }
-create() { local k=$1; shift; call -F action=create -F key="$k" --form-string name="Test User" -F email=t@example.com -F phone=+37120000000 -F service=Test "$@"; }
+W="-F when=flex -F waiver=1"   # stage 7A: the object variant needs "when" (flex always needs the waiver tick)
+cre0() { local k=$1; shift; call -F action=create -F key="$k" --form-string name="Test User" -F email=t@example.com -F phone=+37120000000 -F service=Test "$@"; }   # no when/waiver
+create() { local k=$1; shift; cre0 "$k" $W "$@"; }
+dp() { TZ=Europe/Riga date -d "+$1 days" +%F; }
 upload() { local id=$1 tok=$2 n=$3 f=$4; shift 4; call -H "X-Upload-Token: $tok" -F action=upload -F id="$id" -F n="$n" -F "file=@$f" "$@"; }
 finalize() { local id=$1 tok=$2; shift 2; call -H "X-Upload-Token: $tok" -F action=finalize -F id="$id" "$@"; }
 nojs() { # args = extra curl args; sets R_CODE, R_LOC, R_BODY (no Accept: json, like a plain form post)
@@ -138,7 +141,7 @@ eq "files kept across rotation" 2 "$(jv "$R_BODY" files)"
 reset
 K=$(newkey); B=$(count_req)
 PP=""
-for i in 1 2 3 4; do curl -s -m 30 -H 'Accept: application/json' -H "Origin: http://127.0.0.1:$PORT" -F action=create -F key="$K" --form-string name="Par Test" -F email=p@example.com "$URL" > "$T/par$i.out" & PP="$PP $!"; done
+for i in 1 2 3 4; do curl -s -m 30 -H 'Accept: application/json' -H "Origin: http://127.0.0.1:$PORT" -F action=create $W -F key="$K" --form-string name="Par Test" -F email=p@example.com "$URL" > "$T/par$i.out" & PP="$PP $!"; done
 wait $PP
 eq "parallel creates -> one request" 1 "$(( $(count_req) - B ))"
 eq "parallel creates same id" 1 "$(for i in 1 2 3 4; do php -r 'echo json_decode(file_get_contents($argv[1]),true)["id"]??"x";' "$T/par$i.out"; echo; done | sort -u | wc -l | tr -d ' ')"
@@ -203,27 +206,27 @@ eq "oversized no-JS post" 413 "$R_CODE"; has "oversized no-JS error page (EN)" '
 
 # ---------- 5. no-JS POST, EN, error page
 reset
-nojs -F name="NoJs Person" -F email=n@example.com -F locale=lv -F service=Test -F "files[]=@$JPG" -F "files[]=@$PDF" -F "files[]=@$T/y.html.jpg"
+nojs $W -F name="NoJs Person" -F email=n@example.com -F locale=lv -F service=Test -F "files[]=@$JPG" -F "files[]=@$PDF" -F "files[]=@$T/y.html.jpg"
 eq "no-JS 303" 303 "$R_CODE"; eq "no-JS location LV" /kontakti/paldies/ "$R_LOC"
 ID=$(ls "$INBOX/requests" | head -1)
 eq "no-JS received" received "$(rj "$ID" status)"; eq "no-JS good files kept" 2 "$(ls "$INBOX/requests/$ID/files" | wc -l | tr -d ' ')"
 eq "no-JS bad file counted" 1 "$(rj "$ID" files_rejected)"
 eq "no-JS mails sent" 2 "$(mails)"
-nojs -F name="Anna" -F phone=+37120000001 -F locale=en "-F" "files[]=@$PNG"
+nojs $W -F name="Anna" -F phone=+37120000001 -F locale=en "-F" "files[]=@$PNG"
 eq "no-JS EN location" /en/contact/thank-you/ "$R_LOC"
-nojs -F name="Anna" -F locale=en
+nojs $W -F name="Anna" -F locale=en
 eq "no-JS error 422" 422 "$R_CODE"; has "error page EN" 'lang="en"' "$R_BODY"; has "error page alert" 'role="alert"' "$R_BODY"; has "error page phone" "tel:" "$R_BODY"
-nojs -F name="Anna" -F locale=lv
+nojs $W -F name="Anna" -F locale=lv
 has "error page LV" 'lang="lv"' "$R_BODY"
 reset; over '{"turnstile_secret":"MOCKSECRET"}'
-nojs -F name="NoJs Person" -F phone=+37120000009 -F locale=lv
+nojs $W -F name="NoJs Person" -F phone=+37120000009 -F locale=lv
 eq "no-JS with Turnstile on -> accepted" 303 "$R_CODE"; eq "no-JS flagged unverified" true "$(rj "$(ls "$INBOX/requests" | head -1)" flags.unverified)"
 
 # ---------- 6. header injection, honeypot, client fields
 reset
-K=$(newkey); call -F action=create -F key="$K" --form-string $'name=Eve\r\nBcc: evil@example.com' --form-string $'email=a@example.com\r\nBcc: evil@example.com' -F phone=+37120000000
+K=$(newkey); call -F action=create $W -F key="$K" --form-string $'name=Eve\r\nBcc: evil@example.com' --form-string $'email=a@example.com\r\nBcc: evil@example.com' -F phone=+37120000000
 eq "CRLF in e-mail refused" 422 "$R_CODE"; eq "invalid_email code" invalid_email "$(jv "$R_BODY" error)"
-call -F action=create -F key="$(newkey)" --form-string $'name=Eve\r\nBcc: evil@example.com' --form-string 'email=eve@example.com' -F phone=+37120000000 --form-string subject=HACKED --form-string pageUrl=http://x --form-string 'buildingCad=12;DROP' -F addressCad=0123456789 -F vzdYear=1939
+call -F action=create $W -F key="$(newkey)" --form-string $'name=Eve\r\nBcc: evil@example.com' --form-string 'email=eve@example.com' -F phone=+37120000000 --form-string subject=HACKED --form-string pageUrl=http://x --form-string 'buildingCad=12;DROP' -F addressCad=0123456789 -F vzdYear=1939
 eq "CRLF in name accepted but neutralised" 200 "$R_CODE"; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token)
 finalize "$ID" "$TOK"
 ML=$(cat "$INBOX/mail.log")
@@ -232,23 +235,23 @@ hasnt "client subject ignored" HACKED "$ML"
 eq "cad non-digits dropped" "" "$(rj "$ID" fields.buildingCad)"; eq "cad digits kept" 0123456789 "$(rj "$ID" fields.addressCad)"
 eq "no client subject field" "" "$(rj "$ID" fields.subject)"
 # role, renovation (stage 5): kept, capped, renovYear exactly four digits
-call -F action=create -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string 'role=Pircējs' --form-string 'renovated=Jā' -F renovYear=2008
+call -F action=create $W -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string 'role=Pircējs' --form-string 'renovated=Jā' -F renovYear=2008
 eq "role/renovation create" 200 "$R_CODE"; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token); finalize "$ID" "$TOK"
 eq "role kept" "Pircējs" "$(rj "$ID" fields.role)"; eq "renovated kept" "Jā" "$(rj "$ID" fields.renovated)"; eq "renovYear kept" 2008 "$(rj "$ID" fields.renovYear)"
 ML=$(cat "$INBOX/mail.log")
 has "mail lists role" "Kas ir objektam: Pircējs" "$ML"; has "mail lists renovation" "Kapitālais remonts: Jā" "$ML"; has "mail lists year" "Remonta gads: 2008" "$ML"
-call -F action=create -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string "role=$(head -c 40 /dev/zero | tr '\0' 'r')" --form-string "renovated=$(head -c 30 /dev/zero | tr '\0' 'n')" -F renovYear=20x8
+call -F action=create $W -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string "role=$(head -c 40 /dev/zero | tr '\0' 'r')" --form-string "renovated=$(head -c 30 /dev/zero | tr '\0' 'n')" -F renovYear=20x8
 ID=$(jv "$R_BODY" id)
 eq "role capped at 20" 20 "$(v=$(rj "$ID" fields.role); echo ${#v})"; eq "renovated capped at 10" 10 "$(v=$(rj "$ID" fields.renovated); echo ${#v})"
 eq "renovYear non-digits dropped" "" "$(rj "$ID" fields.renovYear)"
-for y in 123 12345 " 2008x" "-2008"; do call -F action=create -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string "renovYear=$y"; eq "renovYear '$y' dropped" "" "$(rj "$(jv "$R_BODY" id)" fields.renovYear)"; done
+for y in 123 12345 " 2008x" "-2008"; do call -F action=create $W -F key="$(newkey)" --form-string name=Eva --form-string email=eva@example.com -F phone=+37120000000 --form-string "renovYear=$y"; eq "renovYear '$y' dropped" "" "$(rj "$(jv "$R_BODY" id)" fields.renovYear)"; done
 hasnt "subject has no name" Eve "$(grep -i '^Subject:' <<<"$ML")"
 has "From is configured address" "<info@example.test>" "$(grep -i '^From:' <<<"$ML")"
 hasnt "customer address not in From" eve@example.com "$(grep -i '^From:' <<<"$ML")"
-B=$(count_req); call -F action=create -F key="$(newkey)" -F website=http://bot --form-string name="Bot Name" -F email=bot@example.com
+B=$(count_req); call -F action=create $W -F key="$(newkey)" -F website=http://bot --form-string name="Bot Name" -F email=bot@example.com
 eq "honeypot looks successful (JS)" 200 "$R_CODE"; eq "honeypot stores nothing (JS)" 0 "$(( $(count_req) - B ))"
 upload "$(jv "$R_BODY" id)" "$(jv "$R_BODY" token)" 1 "$JPG"; eq "honeypot id not usable" 404 "$R_CODE"
-nojs -F name="Bot Name" -F email=bot@example.com -F website=http://bot; eq "honeypot no-JS 303" 303 "$R_CODE"; eq "honeypot stores nothing (no-JS)" 0 "$(( $(count_req) - B ))"
+nojs $W -F name="Bot Name" -F email=bot@example.com -F website=http://bot; eq "honeypot no-JS 303" 303 "$R_CODE"; eq "honeypot stores nothing (no-JS)" 0 "$(( $(count_req) - B ))"
 
 # ---------- 7. rate limit, Origin, bad IDs, method
 reset; over '{"rate_ip":3}'
@@ -262,7 +265,7 @@ create "$(newkey)" -F email=other@example.com; eq "other e-mail still fine" 200 
 reset
 ORIGIN=https://evil.example create "$(newkey)"; eq "Origin mismatch" 403 "$R_CODE"; eq "bad_origin code" bad_origin "$(jv "$R_BODY" error)"
 eq "no request after bad origin" 0 "$(count_req)"
-ORIGIN=https://evil.example nojs -F name=Anna -F phone=+37120000000; eq "Origin mismatch no-JS" 403 "$R_CODE"
+ORIGIN=https://evil.example nojs $W -F name=Anna -F phone=+37120000000; eq "Origin mismatch no-JS" 403 "$R_CODE"
 for bad in '../../etc' '..%2f..%2fetc' 'abcdef0123' 'ABCDEF012' 'ABCDEF0123/../x' 'ABCDEF01234' ''; do
   call -H "X-Upload-Token: $(newkey)$(newkey)" -F action=finalize --form-string "id=$bad"; eq "bad id '$bad' (finalize)" 400 "$R_CODE"
   call -H "X-Upload-Token: $(newkey)$(newkey)" -F action=upload --form-string "id=$bad" -F n=1 -F "file=@$JPG"; eq "bad id '$bad' (upload)" 400 "$R_CODE"
@@ -307,12 +310,12 @@ reset; over '{"disk_reserve":1000000000000000}'
 K=$(newkey); create "$K"; eq "create works below disk reserve (text saved)" 200 "$R_CODE"; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token)
 upload "$ID" "$TOK" 1 "$JPG"; eq "photo refused below reserve" 507 "$R_CODE"; eq "no_space code" no_space "$(jv "$R_BODY" error)"
 finalize "$ID" "$TOK"; eq "finalize still received" 200 "$R_CODE"; eq "received without files" 0 "$(jv "$R_BODY" files)"
-nojs -F name="Disk Test" -F phone=+37120000002 -F "files[]=@$JPG"; eq "no-JS below reserve: 303" 303 "$R_CODE"
+nojs $W -F name="Disk Test" -F phone=+37120000002 -F "files[]=@$JPG"; eq "no-JS below reserve: 303" 303 "$R_CODE"
 eq "no-JS photo rejected, request kept" 1 "$(rj "$(ls -t "$INBOX/requests" | head -1)" files_rejected)"
 if [ "$(id -u)" != 0 ]; then
   over; chmod 500 "$INBOX/requests"
   create "$(newkey)"; eq "text cannot be saved -> error, no false received" 500 "$R_CODE"; eq "server code" server "$(jv "$R_BODY" error)"
-  nojs -F name="Disk Test" -F phone=+37120000002; eq "no-JS save failure -> error page" 500 "$R_CODE"; has "error page" 'role="alert"' "$R_BODY"
+  nojs $W -F name="Disk Test" -F phone=+37120000002; eq "no-JS save failure -> error page" 500 "$R_CODE"; has "error page" 'role="alert"' "$R_BODY"
   chmod 700 "$INBOX/requests"
 fi
 reset; over '{"mail_mode":"smtp","notify_retry_after":0}'
@@ -338,12 +341,177 @@ eq "unreadable received request kept" 1 "$([ -d "$INBOX/requests/$ID" ] && echo 
 mkdir -p "$INBOX/requests/ABCDEF9999"; touch -d '2 days ago' "$INBOX/requests/ABCDEF9999"
 call -F action=finalize -F id=0000000000
 eq "crashed create folder removed" 0 "$([ -d "$INBOX/requests/ABCDEF9999" ] && echo 1 || echo 0)"
-code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' -F action=create -F key="$(newkey)" --form-string name=X -F phone=+37120000000 "$URL"); eq "JS call without Origin refused" 403 "$code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' -F action=create $W -F key="$(newkey)" --form-string name=X -F phone=+37120000000 "$URL"); eq "JS call without Origin refused" 403 "$code"
+
+# ---------- 9c. stage 7A: "Kad?" choice, tiers, waiver, price flags
+cat > "$T/tier_test.php" <<'EOF'
+<?php
+require $argv[1] . '/lib/tier.php';
+ini_set('error_log', '/dev/null');
+$ok = 0; $bad = 0;
+function chk(string $l, $exp, $got): void { global $ok, $bad; if ($exp === $got) { $ok++; } else { $bad++; echo 'FAIL: ' . $l . ' (expected ' . json_encode($exp) . ', got ' . json_encode($got) . ")\n"; } }
+$riga = new DateTimeZone('Europe/Riga');
+$utc = new DateTimeZone('UTC');
+$cfg = pricing_norm([]);
+$today = new DateTimeImmutable('2027-06-10 12:00:00', $riga);
+$t = fn(string $d, ?DateTimeImmutable $n = null) => tier(['when' => 'date', 'preferredDate' => $d], $n ?? $today, $cfg)['tier'] ?? null;
+$plus = fn(int $n) => $today->modify("+$n days")->format('Y-m-d');
+foreach ([0 => 'steidzami', 1 => 'steidzami', 2 => 'ekspress', 5 => 'ekspress', 6 => 'standarta', 14 => 'standarta', 15 => 'standarta', 90 => 'standarta'] as $n => $e) {
+    chk("date +$n tier", $e, $t($plus($n)));
+}
+$bad_in = ['+91' => $plus(91), 'past' => $plus(-1), 'garbage' => 'abc', 'feb30' => '2027-02-30', 'empty' => '', 'month13' => '2027-13-01'];
+foreach ($bad_in as $k => $d) {
+    chk("date_invalid $k", 'date_invalid', when_error(['when' => 'date', 'preferredDate' => $d, 'waiver' => '1'], $today, $cfg));
+}
+chk('+90 valid', null, when_error(['when' => 'date', 'preferredDate' => $plus(90)], $today, $cfg));
+chk('d.m.Y accepted', '2027-06-15', parse_date('15.06.2027'));
+chk('d.m.Y tier', 'ekspress', $t('15.06.2027'));
+chk('d.m.Y bad day', null, parse_date('31.04.2027'));
+chk('iso keeps', '2027-06-15', parse_date('2027-06-15'));
+chk('other format refused', null, parse_date('6/15/2027'));
+$late = new DateTimeImmutable('2027-01-15 23:30:00', $riga);
+chk('23:30 Riga is 21:30 UTC', '21:30', $late->setTimezone($utc)->format('H:i'));
+chk('23:30 Riga: tomorrow = lead 1', 1, lead_days('2027-01-16', $late));
+chk('23:30 Riga tier', 'steidzami', $t('2027-01-16', $late));
+$early = new DateTimeImmutable('2027-01-16 00:30:00', $riga);   // UTC date is still the 15th
+chk('00:30 Riga uses the Riga date', 1, lead_days('2027-01-17', $early));
+chk('00:30 Riga tier', 'steidzami', $t('2027-01-17', $early));
+$d1 = new DateTimeImmutable('2027-03-27 10:00:00', $riga);
+chk('DST spring: 03-29 is lead 2', 2, lead_days('2027-03-29', $d1));
+chk('DST spring tier', 'ekspress', $t('2027-03-29', $d1));
+$d2 = new DateTimeImmutable('2027-10-30 10:00:00', $riga);
+chk('DST autumn: 11-01 is lead 2', 2, lead_days('2027-11-01', $d2));
+chk('DST autumn tier', 'ekspress', $t('2027-11-01', $d2));
+chk('asap tier', 'steidzami', tier(['when' => 'asap'], $today, $cfg)['tier']);
+chk('flex tier', 'elastigs', tier(['when' => 'flex'], $today, $cfg)['tier']);
+chk('stray date with asap ignored', 'steidzami', tier(['when' => 'asap', 'preferredDate' => $plus(30)], $today, $cfg)['tier']);
+chk('stray garbage date with asap: no error', null, when_error(['when' => 'asap', 'preferredDate' => 'junk', 'waiver' => '1'], $today, $cfg));
+chk('stray date with flex ignored', 'elastigs', tier(['when' => 'flex', 'preferredDate' => $plus(2)], $today, $cfg)['tier']);
+chk('no when -> null', null, tier(['service' => 'X'], $today, $cfg));
+chk('no when -> when_required', 'when_required', when_error(['service' => 'X'], $today, $cfg));
+chk('unknown when -> when_required', 'when_required', when_error(['when' => 'soon'], $today, $cfg));
+foreach (['Apmācības un semināri', 'Training and seminars'] as $s) {
+    chk("training $s -> null", null, tier(['service' => $s, 'when' => 'asap'], $today, $cfg));
+    chk("training $s needs no when", null, when_error(['service' => $s], $today, $cfg));
+}
+chk('waiver asap', true, waiver_needed(['when' => 'asap'], $today));
+chk('waiver flex', true, waiver_needed(['when' => 'flex'], $today));
+chk('waiver +14', true, waiver_needed(['when' => 'date', 'preferredDate' => $plus(14)], $today));
+chk('no waiver +15', false, waiver_needed(['when' => 'date', 'preferredDate' => $plus(15)], $today));
+chk('waiver_required asap', 'waiver_required', when_error(['when' => 'asap'], $today, $cfg));
+chk('waiver_required +14', 'waiver_required', when_error(['when' => 'date', 'preferredDate' => $plus(14)], $today, $cfg));
+chk('no waiver needed +15', null, when_error(['when' => 'date', 'preferredDate' => $plus(15)], $today, $cfg));
+chk('waiver stored when needed + given', ['v' => 1, 'needed' => true], tier(['when' => 'flex', 'waiver' => '1'], $today, $cfg)['waiver'] ?? null);
+chk('no waiver key when not given', false, array_key_exists('waiver', tier(['when' => 'flex'], $today, $cfg)));
+chk('no waiver key when not needed', false, array_key_exists('waiver', tier(['when' => 'date', 'preferredDate' => $plus(20), 'waiver' => '1'], $today, $cfg)));
+chk('prices off: priceShown null', null, tier(['when' => 'asap'], $today, $cfg)['priceShown']);
+chk('prices off: version null', null, tier(['when' => 'asap'], $today, $cfg)['priceTableVersion']);
+foreach ([['steidzami_max' => 5, 'ekspress_max' => 3], ['steidzami_max' => '1', 'ekspress_max' => 5], ['steidzami_max' => -1, 'ekspress_max' => 5], ['steidzami_max' => 3, 'ekspress_max' => 3]] as $i => $td) {
+    $c = pricing_norm(['tier_days' => $td]);
+    chk("bad tier_days #$i -> defaults", [1, 5], [$c['steidzami_max'], $c['ekspress_max']]);
+}
+chk('digit-string version accepted', 3, pricing_norm(['price_table_version' => '3'])['version']);
+chk('bad version -> 1', 1, pricing_norm(['price_table_version' => 'x'])['version']);
+$c = pricing_norm(['tier_days' => ['ekspress_max' => 7]]);
+chk('tier_days merged per key', [1, 7], [$c['steidzami_max'], $c['ekspress_max']]);
+$c = pricing_norm(['show_prices' => true, 'price_table_version' => 3, 'prices' => ['steidzami' => 60, 'ekspress' => 45.5, 'standarta' => 30, 'elastigs' => 25]]);
+chk('prices on: shown', 45.5, tier(['when' => 'date', 'preferredDate' => $plus(3)], $today, $c)['priceShown']);
+chk('prices on: version', 3, tier(['when' => 'asap'], $today, $c)['priceTableVersion']);
+chk('prices on: mismatch', 'price_changed', when_error(['when' => 'flex', 'waiver' => '1', 'priceTableVersion' => '2'], $today, $c));
+chk('prices on: missing version', 'price_changed', when_error(['when' => 'flex', 'waiver' => '1'], $today, $c));
+chk('prices on: match', null, when_error(['when' => 'flex', 'waiver' => '1', 'priceTableVersion' => '3'], $today, $c));
+$c = pricing_norm(['show_prices' => true, 'prices' => ['steidzami' => 60, 'ekspress' => null, 'standarta' => 'x']]);
+chk('show_prices with null price -> hidden', false, $c['show']);
+echo "$ok $bad\n";
+EOF
+TR=$(php "$T/tier_test.php" "$HERE"); P=$((P + $(tail -1 <<<"$TR" | cut -d' ' -f1))); F=$((F + $(tail -1 <<<"$TR" | cut -d' ' -f2))); grep '^FAIL' <<<"$TR"
+haskey() { php -r '$j=json_decode(file_get_contents($argv[1]),true);$v=$j;foreach(explode(".",$argv[2]) as $k){$v=is_array($v)&&array_key_exists($k,$v)?$v[$k]:"__none";} echo $v==="__none"?"no":"yes";' "$INBOX/requests/$1/request.json" "$2"; }
+fin() { finalize "$(jv "$R_BODY" id)" "$(jv "$R_BODY" token)" >/dev/null; }
+reset
+cre0 "$(newkey)"; eq "no when -> 422" 422 "$R_CODE"; eq "when_required code" when_required "$(jv "$R_BODY" error)"
+cre0 "$(newkey)" -F when=soon; eq "unknown when -> when_required" when_required "$(jv "$R_BODY" error)"
+cre0 "$(newkey)" -F when=date; eq "date without date -> 422" 422 "$R_CODE"; eq "date_invalid (missing)" date_invalid "$(jv "$R_BODY" error)"
+for bad in "$(dp 91)" "$(dp -1)" "garbage" "2027-02-30"; do cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$bad"; eq "date_invalid '$bad'" date_invalid "$(jv "$R_BODY" error)"; done
+eq "nothing stored by invalid input" 0 "$(count_req)"
+cre0 "$(newkey)" -F when=asap; eq "asap without waiver -> 422" 422 "$R_CODE"; eq "waiver_required (asap)" waiver_required "$(jv "$R_BODY" error)"
+cre0 "$(newkey)" -F when=flex; eq "waiver_required (flex)" waiver_required "$(jv "$R_BODY" error)"
+cre0 "$(newkey)" -F when=date --form-string "preferredDate=$(dp 14)"; eq "waiver_required (+14)" waiver_required "$(jv "$R_BODY" error)"
+cre0 "$(newkey)" -F when=flex -F waiver=0; eq "waiver=0 is not a tick" waiver_required "$(jv "$R_BODY" error)"
+cre0 "$(newkey)" -F when=date --form-string "preferredDate=$(dp 15)"; eq "+15 needs no waiver" 200 "$R_CODE"; ID=$(jv "$R_BODY" id)
+eq "+15 tier standarta" standarta "$(rj "$ID" tier.tier)"; eq "+15 no waiver key in tier" no "$(haskey "$ID" tier.waiver)"; eq "+15 date stored (ISO)" "$(dp 15)" "$(rj "$ID" fields.preferredDate)"
+eq "tier priceShown null (prices off)" "" "$(rj "$ID" tier.priceShown)"; eq "tier object has priceShown key" yes "$(haskey "$ID" tier.priceShown)"
+cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$(dp 14)"; eq "+14 with waiver" 200 "$R_CODE"; ID=$(jv "$R_BODY" id)
+eq "+14 waiver v1 stored" "1|true" "$(rj "$ID" tier.waiver.v)|$(rj "$ID" tier.waiver.needed)"; eq "+14 tier standarta" standarta "$(rj "$ID" tier.tier)"
+cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$(dp 3 | awk -F- '{print $3"."$2"."$1}')"; eq "d.m.Y accepted over HTTP" 200 "$R_CODE"; ID=$(jv "$R_BODY" id)
+eq "d.m.Y stored as ISO" "$(dp 3)" "$(rj "$ID" fields.preferredDate)"; eq "+3 tier ekspress" ekspress "$(rj "$ID" tier.tier)"
+cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$(dp 1)"; ID=$(jv "$R_BODY" id); eq "+1 tier steidzami" steidzami "$(rj "$ID" tier.tier)"
+cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$(dp 90)"; eq "+90 accepted" 200 "$R_CODE"
+cre0 "$(newkey)" -F when=asap -F waiver=1 --form-string "preferredDate=junk"; eq "asap with stray date accepted" 200 "$R_CODE"; ID=$(jv "$R_BODY" id)
+eq "asap: stray date not stored" "" "$(rj "$ID" fields.preferredDate)"; eq "asap tier" steidzami "$(rj "$ID" tier.tier)"; eq "asap waiver stored" true "$(rj "$ID" tier.waiver.needed)"
+cre0 "$(newkey)" -F when=flex -F waiver=1; ID=$(jv "$R_BODY" id); eq "flex tier" elastigs "$(rj "$ID" tier.tier)"; eq "flex waiver stored" 1 "$(rj "$ID" tier.waiver.v)"
+eq "when kept in fields" flex "$(rj "$ID" fields.when)"
+# no-JS: error page shows the text (LV and EN), 422
+nojs -F name="NoJs Person" -F phone=+37120000009 -F service=Test -F when=asap; eq "no-JS waiver_required 422" 422 "$R_CODE"; has "no-JS LV waiver text" "atteikuma termiņā" "$R_BODY"
+nojs -F name="NoJs Person" -F phone=+37120000009 -F service=Test -F locale=en -F when=asap; has "no-JS EN waiver text" "withdrawal period" "$R_BODY"
+nojs -F name="NoJs Person" -F phone=+37120000009 -F service=Test; has "no-JS when_required text" "kad vēlaties" "$R_BODY"
+nojs -F name="NoJs Person" -F phone=+37120000009 -F service=Test -F when=date -F waiver=1 -F preferredDate=nope; has "no-JS date_invalid text" "GGGG-MM-DD" "$R_BODY"
+# validation errors do not use up the rate limit
+reset; over '{"rate_ip":2}'
+for i in 1 2 3 4; do cre0 "$(newkey)"; done; eq "4 invalid calls -> still 422" 422 "$R_CODE"
+create "$(newkey)"; eq "valid create 1 after invalid ones" 200 "$R_CODE"; create "$(newkey)"; eq "valid create 2" 200 "$R_CODE"; create "$(newkey)"; eq "3rd valid create limited" 429 "$R_CODE"
+# training: no when needed (LV + EN label), no tier object, no 'when'
+reset
+for s in "Apmācības un semināri" "Training and seminars"; do
+  call -F action=create -F key="$(newkey)" --form-string name="Test User" -F phone=+37120000000 --form-string "service=$s" -F participants=1–5; eq "training '$s' accepted without when" 200 "$R_CODE"
+  ID=$(jv "$R_BODY" id); eq "training '$s': no tier key" no "$(haskey "$ID" tier)"
+done
+# prices: show_prices=true with one null price -> hidden + log line, no 500
+reset; over '{"show_prices":true,"price_table_version":2,"prices":{"steidzami":50,"ekspress":40,"standarta":30,"elastigs":null}}'
+create "$(newkey)" -F priceTableVersion=99; eq "show_prices with null price: accepted (hidden)" 200 "$R_CODE"; ID=$(jv "$R_BODY" id)
+eq "hidden: priceShown null" "" "$(rj "$ID" tier.priceShown)"; eq "hidden: version not checked" elastigs "$(rj "$ID" tier.tier)"
+has "null price logged with key names" "show_prices=true but prices.elastigs are null; falling back to show_prices=false" "$(cat "$T/php-error.log" 2>/dev/null)"
+# prices off (default): version not checked
+reset
+create "$(newkey)" -F priceTableVersion=99; eq "prices off: version mismatch ignored" 200 "$R_CODE"
+# prices on
+reset; over '{"show_prices":true,"price_table_version":2,"prices":{"steidzami":50,"ekspress":40,"standarta":30,"elastigs":20}}'
+create "$(newkey)" -F priceTableVersion=1; eq "prices on: mismatch -> 409" 409 "$R_CODE"; eq "price_changed code" price_changed "$(jv "$R_BODY" error)"
+has "price_changed logged with both versions" "price_changed: form v=1 config v=2" "$(cat "$T/php-error.log" 2>/dev/null)"
+cre0 "$(newkey)" -F "when[]=asap" -F "preferredDate[]=x"; eq "array inputs -> clean 422" 422 "$R_CODE"
+create "$(newkey)"; eq "prices on: missing version -> 409" 409 "$R_CODE"
+nojs $W -F name="NoJs Person" -F phone=+37120000009 -F service=Test; eq "prices on: no-JS mismatch 409 page" 409 "$R_CODE"; has "price_changed page text" "pārlādējiet" "$R_BODY"
+eq "nothing stored by price_changed" 0 "$(count_req)"
+create "$(newkey)" -F priceTableVersion=2 -F when=asap -F email=pr@example.com; eq "prices on: match accepted" 200 "$R_CODE"; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token)
+eq "stored price (asap)" 50 "$(rj "$ID" tier.priceShown)"; eq "stored version" 2 "$(rj "$ID" tier.priceTableVersion)"
+finalize "$ID" "$TOK"
+M1=$(php -r '$m=explode("\n=====\n",file_get_contents($argv[1]));echo $m[0];' "$INBOX/mail.log"); M2=$(php -r '$m=explode("\n=====\n",file_get_contents($argv[1]));echo $m[1]??"";' "$INBOX/mail.log")
+has "expert mail: price in tier line" "cena 50" "$M1"; has "customer copy: price line" "Cena: 50" "$M2"; has "customer copy: price validity" "Pieteikums nav apstiprināts" "$M2"
+create "$(newkey)" -F priceTableVersion=2 --form-string "preferredDate=$(dp 20)" -F when=date -F locale=en -F email=pe@example.com; ID=$(jv "$R_BODY" id); eq "date +20 price standarta" 30 "$(rj "$ID" tier.priceShown)"
+# partial config (only tier_days.ekspress_max) merges per key; old config without any new key is the default over (everything above 9c)
+reset; over '{"tier_days":{"ekspress_max":7}}'
+cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$(dp 7)"; ID=$(jv "$R_BODY" id); eq "partial tier_days: +7 ekspress" ekspress "$(rj "$ID" tier.tier)"
+cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$(dp 8)"; ID=$(jv "$R_BODY" id); eq "partial tier_days: +8 standarta" standarta "$(rj "$ID" tier.tier)"
+reset; over '{"tier_days":{"steidzami_max":9,"ekspress_max":2}}'
+cre0 "$(newkey)" -F when=date -F waiver=1 --form-string "preferredDate=$(dp 3)"; ID=$(jv "$R_BODY" id); eq "bad tier_days -> defaults (+3 ekspress), no 500" ekspress "$(rj "$ID" tier.tier)"
+# expert mail: Kad + tier + waiver; customer copy: price line (prices off) + waiver sentence
+reset
+create "$(newkey)" -F when=date -F email=k@example.com --form-string "preferredDate=$(dp 20)"; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token); finalize "$ID" "$TOK"
+M1=$(php -r '$m=explode("\n=====\n",file_get_contents($argv[1]));echo $m[0];' "$INBOX/mail.log"); M2=$(php -r '$m=explode("\n=====\n",file_get_contents($argv[1]));echo $m[1]??"";' "$INBOX/mail.log")
+has "expert mail: Kad with date" "Kad: $(dp 20)" "$M1"; has "expert mail: tier line" "Līmenis: Standarta" "$M1"
+hasnt "no waiver line when not needed" "Atteikuma tiesību atteikums" "$M1"; has "customer copy: prices off line" "Cenu eksperts saskaņos pirms apmeklējuma." "$M2"
+hasnt "customer copy: no waiver sentence when not needed" "atteikuma tiesības" "$M2"
+create "$(newkey)" -F when=asap -F email=k2@example.com; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token); finalize "$ID" "$TOK"
+M1=$(php -r '$m=explode("\n=====\n",file_get_contents($argv[1]));echo $m[2];' "$INBOX/mail.log"); M2=$(php -r '$m=explode("\n=====\n",file_get_contents($argv[1]));echo $m[3]??"";' "$INBOX/mail.log")
+has "expert mail: Kad asap" "Kad: Pēc iespējas ātrāk" "$M1"; has "expert mail: tier Steidzami" "Līmenis: Steidzami" "$M1"; has "expert mail: waiver line" "Atteikuma tiesību atteikums: apstiprināts" "$M1"
+has "customer copy: waiver sentence" "zaudēju atteikuma tiesības" "$M2"
+create "$(newkey)" -F when=flex -F locale=en -F email=k3@example.com; ID=$(jv "$R_BODY" id); TOK=$(jv "$R_BODY" token); finalize "$ID" "$TOK"
+M2=$(php -r '$m=explode("\n=====\n",file_get_contents($argv[1]));echo $m[5]??"";' "$INBOX/mail.log")
+has "EN customer copy: price line" "The expert will agree the price with you before the visit." "$M2"; has "EN customer copy: waiver sentence" "I acknowledge that I lose my right of withdrawal" "$M2"
 
 # ---------- 10. logs hold no personal data
 reset; LOGS=$(cat "$T/alllogs" 2>/dev/null)
 for needle in "Test User" "t@example.com" "+37120000000" "127.0.0.1" "Anna"; do hasnt "log has no '$needle'" "$needle" "$LOGS"; done
-ERRS=$(grep -v "POST Content-Length of .* exceeds the limit" "$T/php-error.log" 2>/dev/null)  # expected from the oversized-post test
+ERRS=$(grep -v -e "POST Content-Length of .* exceeds the limit" -e "show_prices=true but prices\.elastigs are null" -e "tier: invalid tier_days" -e "price_changed: form v=" "$T/php-error.log" 2>/dev/null)  # expected: oversized-post test, 7A config-fallback tests
 [ -n "$ERRS" ] && { F=$((F+1)); echo "FAIL: PHP errors logged:"; echo "$ERRS" | head -5; }
 
 echo "$P passed, $F failed"

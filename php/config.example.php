@@ -54,6 +54,13 @@ return [
     'pull_401_limit' => 20,         // wrong/missing key attempts per IP per 15 min, then 429 (a valid key is never limited)
     'notify_grace' => 7200,         // delete of a request whose e-mail is still pending is refused (409) until it is this old
 
+    // Stage 7A: price tiers. Prices hidden until show_prices = true AND every price is a number AND PRICING in tools/build-lv.mjs
+    // is changed too (same deploy + rebuild: the static form must show the euros). Missing keys use these defaults.
+    'show_prices' => false,
+    'price_table_version' => 1,
+    'prices' => ['steidzami' => null, 'ekspress' => null, 'standarta' => null, 'elastigs' => null],   // final EUR incl. PVN
+    'tier_days' => ['steidzami_max' => 1, 'ekspress_max' => 5],   // lead days: 0-1 / 2-5 / >=6; keep in sync with PRICING.tierDays in tools/build-lv.mjs (form hint)
+
     // Timing (seconds). Defaults shown; tests shorten them.
     'incomplete_after' => 3600,     // quiet 'uploading' request -> received + incomplete
     'cleanup_after' => 86400,       // contact-less leftovers, idempotency keys

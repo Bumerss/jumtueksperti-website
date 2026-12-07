@@ -48,12 +48,13 @@ reset() { cat "$INBOX"/log/* >> "$T/alllogs" 2>/dev/null; rm -rf "$INBOX"; over;
 # pull.php call: sets R_CODE, R_BODY
 pull() { local out; out=$(curl -s -m 60 -w '\n%{http_code}' -H "X-Intake-Key: ${USEKEY:-$KEY}" "$@"); R_CODE=${out##*$'\n'}; R_BODY=${out%$'\n'*}; }
 PU=$BASE/pull.php
+W="-F when=flex -F waiver=1"   # stage 7A: new-format requests (object variant needs "when")
 JS() { curl -s -m 60 -H 'Accept: application/json' -H "Origin: $BASE" "$@" "$BASE/pieteikums.php"; }
 # make a received request through pieteikums.php: mkreq <service> <urgency> <type> [extra form args...]; prints ID; files 01.jpg + 02.pdf
 mkreq() {
   local svc=$1 urg=$2 typ=$3; shift 3
   local r id tok
-  r=$(JS -F action=create -F key="$(newkey)" --form-string name="Anna Berzina" -F email=anna.berzina@example.com -F phone=+37120000000 \
+  r=$(JS -F action=create $W -F key="$(newkey)" --form-string name="Anna Berzina" -F email=anna.berzina@example.com -F phone=+37120000000 \
       --form-string service="$svc" --form-string urgency="$urg" --form-string buildingType="$typ" --form-string location="Riga, Testa iela 1" \
       --form-string description="Tek jumts" "$@")
   id=$(jv "$r" id); tok=$(jv "$r" token)
@@ -62,6 +63,8 @@ mkreq() {
   JS -H "X-Upload-Token: $tok" -F action=finalize -F id="$id" >/dev/null
   echo "$id"
 }
+# old-format request (before 7A): same as mkreq, then written straight into request.json without when/waiver/tier
+mkold() { local id; id=$(mkreq "$@"); edit "$id" 'unset($r["fields"]["when"],$r["fields"]["waiver"],$r["fields"]["priceTableVersion"],$r["tier"]);'; echo "$id"; }
 manifest() { php -r '$j=json_decode($argv[1],true);echo json_encode(array_map(fn($f)=>["n"=>$f["n"],"sha256"=>$f["sha256"]],$j["files"]));' "$1"; }
 del() { local id=$1; shift; pull -X POST -H 'Content-Type: application/json' "$@" "$PU?delete=$id"; }
 
@@ -94,7 +97,7 @@ pull "$PU"; eq "no action -> 400" 400 "$R_CODE"
 # ---------- 2. list: status filter, ISO, order, sweep, .del- cleanup
 reset
 A=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE")
-KU=$(newkey); R=$(JS -F action=create -F key="$KU" --form-string name="Uploader" -F phone=+37120000001); U=$(jv "$R" id)   # stays uploading
+KU=$(newkey); R=$(JS -F action=create $W -F key="$KU" --form-string name="Uploader" -F phone=+37120000001); U=$(jv "$R" id)   # stays uploading
 sleep 1; B=$(mkreq "Konsultācija" "Plānoju, nav steidzami" "Cita")
 pull "$PU?list"; eq "list 200" 200 "$R_CODE"
 eq "list: received only, oldest first" "$A,$B" "$(php -r 'echo implode(",",array_column(json_decode($argv[1],true)["items"],"id"));' "$R_BODY")"
@@ -116,7 +119,7 @@ pull "$PU?list"; eq "3 items" 3 "$(php -r 'echo count(json_decode($argv[1],true)
 
 # ---------- 3. get: mapping, manifest, fields, size
 reset
-A=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F buildingCad=01001210064003 -F addressCad=01001210064 -F vzdConfirmed=0 -F clientYear=1999)
+A=$(mkold "$LV_SVC" "$LV_URG" "$LV_TYPE" -F buildingCad=01001210064003 -F addressCad=01001210064 -F vzdConfirmed=0 -F clientYear=1999)
 pull "$PU?id=$A"; eq "get 200" 200 "$R_CODE"; GA=$R_BODY
 eq "id" "$A" "$(jv "$GA" id)"
 eq "service LV -> tek" tek "$(jv "$GA" service)"; eq "urgency LV -> now" now "$(jv "$GA" urgency)"; eq "type LV" privatmaja "$(jv "$GA" buildingType)"
@@ -166,14 +169,39 @@ eq "old DB: line 1.6 present" 01001210064003 "$(jl "$R_BODY" 1.6 value)"; eq "ol
 eq "old DB: no coords" "" "$(jv "$R_BODY" lat)$(jv "$R_BODY" lon)"
 over
 N=$(mkreq "Konsultācija" "Plānoju, nav steidzami" "Cita"); pull "$PU?id=$N"; eq "no cadastre -> nav kadastra" "nav kadastra" "$(jv "$R_BODY" vzd)"
-EN=$(mkreq "Pre-purchase inspection" "Within the next 2 weeks" "Apartment building" -F locale=en); pull "$PU?id=$EN"
+EN=$(mkold "Pre-purchase inspection" "Within the next 2 weeks" "Apartment building" -F locale=en); pull "$PU?id=$EN"
 eq "service EN -> pirkums" pirkums "$(jv "$R_BODY" service)"; eq "urgency EN -> deadline" deadline "$(jv "$R_BODY" urgency)"; eq "type EN" daudzdzivoklu "$(jv "$R_BODY" buildingType)"
 eq "deadline = created + 14 d" "$(date -u -d "$(jv "$R_BODY" received) + 14 days" +%F)" "$(jv "$R_BODY" deadline)"
-UK=$(mkreq "Mystery service" "Whenever" "Castle"); pull "$PU?id=$UK"
+UK=$(mkold "Mystery service" "Whenever" "Castle"); pull "$PU?id=$UK"
 eq "unknown service -> cits" cits "$(jv "$R_BODY" service)"; eq "unknown urgency -> planned" planned "$(jv "$R_BODY" urgency)"; eq "unknown type -> cits" cits "$(jv "$R_BODY" buildingType)"
 eq "mappingFallback flag" true "$(jv "$R_BODY" mappingFallback)"
 has "fallback logged" "mapping fallback id=$UK" "$(cat "$T/php-error.log" 2>/dev/null)"
 hasnt "fallback log has no label text" "Mystery" "$(cat "$T/php-error.log" 2>/dev/null)"
+# stage 7A: new "when" fields -> urgency / deadline / tier / price; old requests keep their mapping
+TIERS_SEEN=""
+N1=$(mkreq "$LV_SVC" "" "$LV_TYPE" -F when=asap); pull "$PU?id=$N1"
+eq "when=asap -> now" now "$(jv "$R_BODY" urgency)"; eq "asap tier" steidzami "$(jv "$R_BODY" tier)"; eq "no deadline for asap" "" "$(jv "$R_BODY" deadline)"
+eq "no fallback for new fields" "" "$(jv "$R_BODY" mappingFallback)"
+DT=$(TZ=Europe/Riga date -d "+3 days" +%F)
+N2=$(mkreq "$LV_SVC" "" "$LV_TYPE" -F when=date --form-string preferredDate="$DT"); pull "$PU?id=$N2"
+eq "when=date -> deadline" deadline "$(jv "$R_BODY" urgency)"; eq "deadline = preferredDate" "$DT" "$(jv "$R_BODY" deadline)"; eq "date tier" ekspress "$(jv "$R_BODY" tier)"
+eq "date: no fallback" "" "$(jv "$R_BODY" mappingFallback)"
+N3=$(mkreq "$LV_SVC" "" "$LV_TYPE"); pull "$PU?id=$N3"
+eq "when=flex -> planned" planned "$(jv "$R_BODY" urgency)"; eq "flex tier" elastigs "$(jv "$R_BODY" tier)"; eq "tier prices off: no price key" no "$(php -r 'echo array_key_exists("price",json_decode($argv[1],true))?"yes":"no";' "$R_BODY")"
+N4=$(mkreq "$LV_SVC" "Tuvāko 2 nedēļu laikā" "$LV_TYPE" -F when=asap); pull "$PU?id=$N4"
+eq "new when wins over old label" now "$(jv "$R_BODY" urgency)"; eq "no created+14 deadline with new when" "" "$(jv "$R_BODY" deadline)"
+OLD=$(mkold "$LV_SVC" "Tuvāko 2 nedēļu laikā" "$LV_TYPE"); pull "$PU?id=$OLD"
+eq "old label -> deadline" deadline "$(jv "$R_BODY" urgency)"; eq "old label deadline = created + 14 d" "$(date -u -d "$(jv "$R_BODY" received) + 14 days" +%F)" "$(jv "$R_BODY" deadline)"
+eq "old request: no tier key" no "$(php -r 'echo array_key_exists("tier",json_decode($argv[1],true))?"yes":"no";' "$R_BODY")"
+eq "old request: no price key" no "$(php -r 'echo array_key_exists("price",json_decode($argv[1],true))?"yes":"no";' "$R_BODY")"
+OLD2=$(mkold "$LV_SVC" "Plānoju, nav steidzami" "$LV_TYPE"); pull "$PU?id=$OLD2"; eq "old 'Plānoju' -> planned" planned "$(jv "$R_BODY" urgency)"
+OLD3=$(mkold "$LV_SVC" "$LV_URG" "$LV_TYPE"); pull "$PU?id=$OLD3"; eq "old 'Steidzami' -> now" now "$(jv "$R_BODY" urgency)"
+# prices on: price {shown, version} for new requests only
+over '{"show_prices":true,"price_table_version":4,"prices":{"steidzami":50,"ekspress":40.5,"standarta":30,"elastigs":20}}'
+P1=$(mkreq "$LV_SVC" "" "$LV_TYPE" -F when=date --form-string preferredDate="$DT" -F priceTableVersion=4); pull "$PU?id=$P1"
+eq "price.shown" 40.5 "$(jv "$R_BODY" price.shown)"; eq "price.version" 4 "$(jv "$R_BODY" price.version)"; eq "tier with price" ekspress "$(jv "$R_BODY" tier)"
+pull "$PU?id=$OLD"; eq "old request: still no price with prices on" "" "$(jv "$R_BODY" price.shown)"
+over
 # role and renovation (stage 5): LV + EN labels -> codes, 1.9 only for a buyer, 1.14 from the renovation answer
 RA=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" --form-string role="Pircējs" --form-string renovated="Jā" -F renovYear=2008); pull "$PU?id=$RA"
 eq "role Pircējs" pircejs "$(jv "$R_BODY" role)"; eq "1.9 buyer = contact name" "Anna Berzina|Klients" "$(jl "$R_BODY" 1.9 value)|$(jl "$R_BODY" 1.9 source)"
@@ -193,7 +221,7 @@ hasnt "log has no role text" "Hakeris" "$(cat "$T/php-error.log" 2>/dev/null)"
 BIGD=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" --form-string description="$(head -c 9000 /dev/zero | tr '\0' 'x')"); pull "$PU?id=$BIGD"
 eq "big description get 200" 200 "$R_CODE"; eq "big get <= 64 KB" 1 "$([ ${#R_BODY} -le 65536 ] && echo 1 || echo 0)"
 # uploading request: not served
-KU=$(newkey); R=$(JS -F action=create -F key="$KU" --form-string name="Uploader" -F phone=+37120000001); U=$(jv "$R" id)
+KU=$(newkey); R=$(JS -F action=create $W -F key="$KU" --form-string name="Uploader" -F phone=+37120000001); U=$(jv "$R" id)
 pull "$PU?id=$U"; eq "uploading get -> 409" 409 "$R_CODE"
 pull "$PU?id=$U&n=1"; eq "uploading file -> 409" 409 "$R_CODE"
 del "$U" --data '[]'; eq "uploading delete -> 409" 409 "$R_CODE"
@@ -234,7 +262,7 @@ B=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE"); pull "$PU?id=$B"; MB=$(manifest "$R_B
 del "$B" --data "{\"files\":$MB}"; eq "object body {files:[]} -> 200" 200 "$R_CODE"; eq "emailNotSent false" false "$(jv "$R_BODY" emailNotSent)"
 eq "B folder gone" no "$([ -e "$INBOX/requests/$B" ] && echo yes || echo no)"
 # request without files: empty manifest is the exact list
-KE=$(newkey); R=$(JS -F action=create -F key="$KE" --form-string name="Anna Berzina" -F phone=+37120000000); E=$(jv "$R" id)
+KE=$(newkey); R=$(JS -F action=create $W -F key="$KE" --form-string name="Anna Berzina" -F phone=+37120000000); E=$(jv "$R" id)
 JS -H "X-Upload-Token: $(jv "$R" token)" -F action=finalize -F id="$E" >/dev/null
 del "$E" --data '[]'; eq "no-file request, empty manifest -> 200" 200 "$R_CODE"
 # crash between rename and rrmdir: leftover cleaned by the sweep
@@ -249,17 +277,17 @@ eq "parallel: folder gone" no "$([ -e "$INBOX/requests/$D" ] && echo yes || echo
 # ---------- 6. stage 2 idempotency after pull
 reset
 K=$(newkey)
-R=$(JS -F action=create -F key="$K" --form-string name="Anna Berzina" -F phone=+37120000000); I=$(jv "$R" id); TOK=$(jv "$R" token)
+R=$(JS -F action=create $W -F key="$K" --form-string name="Anna Berzina" -F phone=+37120000000); I=$(jv "$R" id); TOK=$(jv "$R" token)
 JS -H "X-Upload-Token: $TOK" -F action=upload -F id="$I" -F n=1 -F "file=@$JPG" >/dev/null
 JS -H "X-Upload-Token: $TOK" -F action=finalize -F id="$I" >/dev/null
 pull "$PU?id=$I"; del "$I" --data "$(manifest "$R_BODY")"; eq "pulled + deleted" 200 "$R_CODE"
 eq "no requests left" 0 "$(reqcount)"
-R=$(JS -F action=create -F key="$K" --form-string name="Anna Berzina" -F phone=+37120000000)
+R=$(JS -F action=create $W -F key="$K" --form-string name="Anna Berzina" -F phone=+37120000000)
 eq "retry after delete: already" true "$(jv "$R" already)"; eq "retry after delete: same id" "$I" "$(jv "$R" id)"; eq "retry after delete: received" received "$(jv "$R" status)"
 eq "retry after delete: no token" "" "$(jv "$R" token)"; eq "retry after delete: no new request" 0 "$(reqcount)"
 # old index (> 24 h) with a gone folder: a fresh key lifetime starts a new request
 php -r '$f=$argv[1];$j=json_decode(file_get_contents($f),true);$j["created"]=time()-90000;file_put_contents($f,json_encode($j));' "$(ls "$INBOX"/idempotency/*.json | head -1)"
-R=$(JS -F action=create -F key="$K" --form-string name="Anna Berzina" -F phone=+37120000000)
+R=$(JS -F action=create $W -F key="$K" --form-string name="Anna Berzina" -F phone=+37120000000)
 eq "index older than 24 h: new request" 1 "$(reqcount)"; eq "index older than 24 h: not already" "" "$(jv "$R" already)"
 
 # ---------- 7. logs and PHP errors hold no customer data

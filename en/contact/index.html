@@ -79,11 +79,16 @@
 <label class="chip"><input type="radio" name="buildingType" value="Historic or sacred building" required><span>Historic or sacred building</span></label>
 <label class="chip"><input type="radio" name="buildingType" value="Other" required><span>Other</span></label>
 </div> </fieldset>
-<fieldset class="request-fieldset"> <legend>Urgency *</legend> <div class="chip-group">
-<label class="chip"><input type="radio" name="urgency" value="Urgent — active leak or damage" required><span>Urgent — active leak or damage</span></label>
-<label class="chip"><input type="radio" name="urgency" value="Within the next 2 weeks" required><span>Within the next 2 weeks</span></label>
-<label class="chip"><input type="radio" name="urgency" value="Planning ahead, not urgent" required><span>Planning ahead, not urgent</span></label>
-</div> </fieldset>
+<fieldset class="request-fieldset" data-when> <legend>When would you like the inspection? *</legend> <div class="chip-group">
+<label class="chip"><input type="radio" name="when" value="asap" required><span>As soon as possible (e.g. active leak)</span></label>
+<label class="chip"><input type="radio" name="when" value="date" required><span>On a specific date</span></label>
+<label class="chip"><input type="radio" name="when" value="flex" required><span>Not urgent — the expert will propose a time</span></label>
+</div>
+<p class="field-hint" data-when-hint aria-live="polite"></p>
+<label data-when-date><span>Preferred date</span><input type="date" name="preferredDate" required placeholder="YYYY-MM-DD or DD.MM.YYYY"></label>
+<!-- WAIVER v1 (DRAFT, lawyer): same text in tools/i18n/en.json + php/lib/notify.php WAIVER_TEXT; bump WAIVER_VERSION (php/lib/tier.php) on any change. -->
+<label class="checkbox-field" data-waiver><input type="checkbox" name="waiver" value="1"> <span>If the visit takes place within 14 days, I request that it be carried out before the withdrawal period ends and I acknowledge that I lose my right of withdrawal once the visit has been carried out.</span></label>
+<input type="hidden" name="priceTableVersion" value="1"> </fieldset>
 </div>
 <div class="request-variant" data-variant="training" hidden>
 <fieldset class="request-fieldset"> <legend>Number of participants *</legend> <div class="chip-group">
@@ -115,7 +120,7 @@
 <div class="request-actions"> <button type="button" class="request-back" data-back hidden><span aria-hidden="true">←</span> Back</button> <button type="button" class="button primary" data-next>Next</button> <button type="submit" class="button primary" data-submit hidden>Send request</button> </div>
 <input class="honeypot" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 </form>
-<div class="request-done" data-request-done tabindex="-1" hidden> <span class="request-done-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span> <h3>Thank you, your request has been received</h3> <p class="request-done-id" data-done-id hidden>Request no.: <strong></strong></p> <p>We will get back to you as soon as possible. In urgent cases, call <a href="tel:+37129268323">+371 29268323</a>.</p> </div>
+<div class="request-done" data-request-done tabindex="-1" hidden> <span class="request-done-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span> <h3>Thank you, your request has been received</h3> <p class="request-done-id" data-done-id hidden>Request no.: <strong></strong></p> <p>We will get back to you as soon as possible. In urgent cases, call <a href="tel:+37129268323">+371 29268323</a>.</p> <p data-price-note>The expert will agree the price with you before the visit.</p> </div>
 <script type="application/json" id="request-form-config">{
   "text": {
     "stepOf": "Step {n} of {total}",
@@ -166,11 +171,30 @@
       "name_required": "Please enter your full name.",
       "contact_required": "Please enter a phone number or an e-mail.",
       "invalid_email": "Please check the e-mail address.",
-      "invalid_phone": "Please check the phone number."
+      "invalid_phone": "Please check the phone number.",
+      "when_required": "Please choose when you would like the inspection.",
+      "date_invalid": "Please enter a date (YYYY-MM-DD or DD.MM.YYYY) from today up to 90 days ahead.",
+      "waiver_required": "Please confirm that the visit may take place within the withdrawal period.",
+      "price_changed": "The price has changed, please reload the page."
     },
     "subjectPrefix": "Request",
     "mailtoOpened": "We opened your e-mail app with a prepared message — please press “Send”. If the app did not open, write to info@jumtueksperti.lv or call +371 29268323.",
-    "mailtoFiles": "Attach photos and files to the e-mail."
+    "mailtoFiles": "Attach photos and files to the e-mail.",
+    "whenRequired": "Please choose when you would like the inspection.",
+    "dateInvalid": "Please enter a date (YYYY-MM-DD or DD.MM.YYYY) from today up to 90 days ahead.",
+    "waiverRequired": "Please confirm that the visit may take place within the withdrawal period.",
+    "tierSteidzami": "Urgent (0–1 day)",
+    "tierEkspress": "Express (2–5 days)",
+    "tierStandarta": "Standard (6 days or more)",
+    "tierElastigs": "Flexible (6–14 days)"
+  },
+  "pricing": {
+    "version": 1,
+    "show": false,
+    "tierDays": {
+      "steidzamiMax": 1,
+      "ekspressMax": 5
+    }
   },
   "labels": {
     "service": "Pakalpojums",
@@ -179,7 +203,8 @@
     "role": "Relation to property",
     "renovated": "Major renovation",
     "renovYear": "Renovation year",
-    "urgency": "Urgency",
+    "when": "Preferred time",
+    "preferredDate": "Preferred date",
     "location": "Address",
     "buildingCad": "Building cadastral designation",
     "vzd": "In the State Cadastre",
@@ -307,7 +332,7 @@
     ]
   }
 }</script>
-<script src="../../assets/forms/pieteikums.js?v=20261206b" defer></script>
+<script src="../../assets/forms/pieteikums.js?v=20261207d" defer></script>
 <script src="../../assets/forms/adrese.js?v=20261205j" defer></script>
 </div> </section> <section class="kontakti-second"> <div class="container"> <details class="k-card k-quick"> <summary><h2>Just a question? Send us a short message</h2></summary> <form class="contact-form quick-form" data-quick-form data-locale="lv" novalidate> <div class="form-status" data-quick-status aria-live="polite"></div> <input type="hidden" name="locale" value="lv"> <label> <span>Name *</span> <input name="name" required minlength="2" autocomplete="name"> </label> <label> <span>E-mail *</span> <input type="email" name="email" required autocomplete="email"> </label> <label> <span>Phone</span> <input type="tel" name="phone" autocomplete="tel" inputmode="tel"> </label> <label> <span>Message *</span> <textarea name="message" rows="4" required minlength="10"></textarea> </label> <label class="checkbox-field"> <input type="checkbox" name="consent" required> <span>I agree that my data may be used to contact me about my request.</span> </label> <input class="honeypot" name="website" tabindex="-1" autocomplete="off"> <button class="button dark" type="submit">Send message</button> </form> <script type="module">(function(){const messages = {"required":"Please fill in the required fields.","success":"Message received. We will get back to you as soon as possible.","error":"The message could not be sent. Please contact us by e-mail or phone."};
 
