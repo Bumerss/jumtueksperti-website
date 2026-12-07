@@ -61,6 +61,12 @@ return [
     'prices' => ['steidzami' => null, 'ekspress' => null, 'standarta' => null, 'elastigs' => null],   // final EUR incl. PVN
     'tier_days' => ['steidzami_max' => 1, 'ekspress_max' => 5],   // lead days: 0-1 / 2-5 / >=6; keep in sync with PRICING.tierDays in tools/build-lv.mjs (form hint)
 
+    // Stage 7B: free visit times, signed on bum-server (server/slots/). Missing keys use these defaults.
+    'slots_dir' => '/home/USER/jeb-private/slots',   // outside public_html; bum-server uploads slots-<id>.json here
+    'slots_key' => 'CHANGE-ME-64-HEX-CHARS',         // = ~/slots/slots.key; ASCII hex used as-is; not hmac_key
+    'slots_max_age' => 7200,                         // seconds; = MAX_CACHE_AGE in slots.py
+    'experts' => ['e1'],                             // only these ids are read
+
     // Timing (seconds). Defaults shown; tests shorten them.
     'incomplete_after' => 3600,     // quiet 'uploading' request -> received + incomplete
     'cleanup_after' => 86400,       // contact-less leftovers, idempotency keys

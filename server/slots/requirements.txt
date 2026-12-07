@@ -1,0 +1,11 @@
+# Exact pins. Re-run test_slots.py after every upgrade.
+icalendar==7.3.2
+recurring-ical-events==3.8.2
+holidays==0.109          # 0.110 needs python-dateutil>=4, which recurring-ical-events refuses
+astral==3.2
+# their dependencies
+click==8.5.1
+python-dateutil==2.9.0.post0
+six==1.17.0
+tzdata==2026.6
+x-wr-timezone==2.0.1

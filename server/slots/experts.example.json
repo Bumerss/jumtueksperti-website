@@ -1,0 +1,8 @@
+{ "experts": [ {
+  "id": "e1", "active": true,
+  "icalUrls": ["https://calendar.google.com/calendar/ical/EXAMPLE/private-EXAMPLE/basic.ics"],
+  "base": {"lat": 56.95, "lon": 24.10},
+  "hours": {"mon": [["08:00","18:00"]], "tue": [["08:00","18:00"]], "wed": [["08:00","18:00"]],
+            "thu": [["08:00","18:00"]], "fri": [["08:00","18:00"]]},
+  "visitMinutes": 90, "bufferMinutes": 30, "noticeHours": 4, "horizonDays": 21,
+  "gridHours": [8, 10, 12, 14, 16], "workOnHolidays": false, "daylightOnly": true } ] }

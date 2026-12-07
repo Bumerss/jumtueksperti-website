@@ -425,6 +425,66 @@ chk('show_prices with null price -> hidden', false, $c['show']);
 echo "$ok $bad\n";
 EOF
 TR=$(php "$T/tier_test.php" "$HERE"); P=$((P + $(tail -1 <<<"$TR" | cut -d' ' -f1))); F=$((F + $(tail -1 <<<"$TR" | cut -d' ' -f2))); grep '^FAIL' <<<"$TR"
+# ---------- 9d. stage 7B: signed free-times file (lib/slotfile.php)
+SK=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef   # dummy, same as server/slots/test_slots.py
+SD=$T/slots; mkdir -p "$SD"
+sig() { openssl dgst -sha256 -hmac "$SK" | awk '{print $NF}'; }
+mk() { printf '%s\n%s' "$(printf %s "$2" | sig)" "$2" > "$SD/slots-$1.json"; }   # mk <id> <body>
+doc() {  # doc <id> <slots json> [generatedAt] [noticeMinutes] [version]
+  printf '{"version":%s,"generatedAt":"%s","expertId":"%s","noticeMinutes":%s,"slots":[%s]}' "${5:-1}" "${3:-2027-01-15T10:00:00Z}" "$1" "${4:-240}" "$2"
+}
+sl() { printf '{"start":"%s","minutes":%s}' "$1" "${2:-90}"; }
+A=$(sl 2027-01-18T08:00:00Z); B=$(sl 2027-01-16T08:00:00Z)
+mk good "$(doc good "$A,$B,$A")"
+mk mixed "$(doc mixed "$(sl 2027-02-30T08:00:00Z),$(sl 2027-1-18T08:00:00Z),$(sl 2027-01-18T10:00:00Z 5),$(sl 2027-01-15T13:59:00Z),$(sl 2027-01-15T14:00:00Z),7,$A")"
+mk past "$(doc past "$(sl 2027-01-14T08:00:00Z)")"
+mk none "$(doc none "")"
+mk old "$(doc old "$A" 2027-01-15T07:59:59Z)"
+mk edge "$(doc edge "$A" 2027-01-15T08:00:00Z)"
+mk future "$(doc future "$A" 2027-01-15T10:05:01Z)"
+mk ver "$(doc ver "$A" "" "" 2)"
+mk other "$(doc e9 "$A")"
+mk notjson 'not json'
+mk badnotice "$(doc badnotice "$A" "" 10081)"
+mk flipped "$(doc flipped "$A")"; sed -i 's/08:00:00Z","minutes/09:00:00Z","minutes/' "$SD/slots-flipped.json"
+printf '%064d' 0 > "$SD/slots-nonl.json"
+printf 'ABC\n{}' > "$SD/slots-badhex.json"
+head -c 262145 /dev/zero > "$SD/slots-big.json"
+cp "$HERE/../server/slots/fixtures/slots-e1.json" "$SD/slots-e1.json"   # written by slots.py
+eq "python signature verifies with openssl" "$(head -n1 "$SD/slots-e1.json")" "$(tail -n +2 "$SD/slots-e1.json" | sig)"
+cat > "$T/slot_test.php" <<'EOF'
+<?php
+require $argv[1] . '/lib/util.php';
+require $argv[1] . '/lib/slotfile.php';
+[, , $dir, $key] = $argv;
+ini_set('log_errors', '1');
+ini_set('error_log', "$dir/log");
+$ok = 0; $bad = 0;
+function chk(string $l, $exp, $got): void { global $ok, $bad; if ($exp === $got) { $ok++; } else { $bad++; echo 'FAIL: ' . $l . ' (expected ' . json_encode($exp) . ', got ' . json_encode($got) . ")\n"; } }
+$now = strtotime('2027-01-15T10:00:00Z');
+$load = fn(string $id, ?string $k = null) => slots_load($dir, $id, $k ?? $key, $now, 7200);
+$why = fn(string $id, ?string $k = null) => $load($id, $k)['reason'] ?? 'ok';
+$starts = fn(array $r) => array_column($r['slots'] ?? [], 'start');
+$g = $load('good');
+chk('good: sorted, deduped', ['2027-01-16T08:00:00Z', '2027-01-18T08:00:00Z'], $starts($g));
+chk('good: meta', [true, $now, 240], [$g['ok'], $g['generatedAt'] ?? null, $g['noticeMinutes'] ?? null]);
+chk('key with trailing newline', 'ok', $why('good', "$key\n"));
+foreach (['../x', 'E1', "good\n", ''] as $i => $id) { chk("bad_id #$i", 'bad_id', $why($id)); }
+foreach (['nofile' => 'missing', 'big' => 'too_big', 'nonl' => 'bad_format', 'badhex' => 'bad_format', 'flipped' => 'bad_sig',
+    'notjson' => 'bad_json', 'badnotice' => 'bad_json', 'ver' => 'version', 'other' => 'wrong_expert', 'old' => 'stale',
+    'edge' => 'ok', 'future' => 'future', 'past' => 'empty', 'none' => 'empty'] as $id => $e) { chk("reason $id", $e, $why($id)); }
+chk('short key', 'bad_sig', $why('good', 'abc'));
+chk('wrong key', 'bad_sig', $why('good', str_repeat('f', 64)));
+chk('bad and too-soon entries dropped, rest kept', ['2027-01-15T14:00:00Z', '2027-01-18T08:00:00Z'], $starts($load('mixed')));
+$p = slots_load($dir, 'e1', $key, strtotime('2027-01-11T05:01:00Z'), 7200);
+chk('slots.py fixture verifies', [true, 2, 240], [$p['ok'], count($p['slots'] ?? []), $p['noticeMinutes'] ?? null]);
+$why('old');
+$log = (string)file_get_contents("$dir/log");
+chk('logged once per hour per expert+reason', 1, substr_count($log, 'slots old: stale 7201 s'));
+chk('log never holds the body', false, str_contains($log, 'expertId'));
+echo "$ok $bad\n";
+EOF
+TR=$(php "$T/slot_test.php" "$HERE" "$SD" "$SK"); P=$((P + $(tail -1 <<<"$TR" | cut -d' ' -f1))); F=$((F + $(tail -1 <<<"$TR" | cut -d' ' -f2))); grep '^FAIL' <<<"$TR"
 haskey() { php -r '$j=json_decode(file_get_contents($argv[1]),true);$v=$j;foreach(explode(".",$argv[2]) as $k){$v=is_array($v)&&array_key_exists($k,$v)?$v[$k]:"__none";} echo $v==="__none"?"no":"yes";' "$INBOX/requests/$1/request.json" "$2"; }
 fin() { finalize "$(jv "$R_BODY" id)" "$(jv "$R_BODY" token)" >/dev/null; }
 reset
