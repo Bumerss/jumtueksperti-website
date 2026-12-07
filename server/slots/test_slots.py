@@ -6,6 +6,7 @@ import hmac
 import http.server
 import io
 import json
+import signal
 import tempfile
 import threading
 import time
@@ -77,6 +78,11 @@ class Feed(Quiet):
         self.assertEqual(hours_on(starts, "2027-01-20"), [])
         self.assertEqual(hours_on(starts, "2027-01-21"), ALL)       # the day after the last all-day date is free
         self.assertEqual(hours_on(starts, "2027-01-12"), ALL)       # cancelled + transparent block nothing
+
+    def test_free_blocks_only_all_day(self):
+        got = busy(ics("DTSTART;VALUE=DATE:20270113\r\nDTEND;VALUE=DATE:20270115\r\nTRANSP:TRANSPARENT",
+                       "DTSTART:20270112T080000Z\r\nDURATION:PT1H\r\nTRANSP:TRANSPARENT"))
+        self.assertEqual(got, [("12 22:00", "14 22:00")])
 
     def test_time_zones(self):
         def one(line):
@@ -248,6 +254,33 @@ class Run(Quiet):
         self.swap(self.good("b"), self.bad("b"))
         self.assertEqual(self.go(expert(icalUrls=[self.bad("a"), self.good("b")])), 0)
         self.assertEqual(self.go(expert(icalUrls=[self.bad("a"), self.bad("b")])), 0)     # A failed twice, B once
+
+    def test_url_timeout_uses_cache_and_next_url_runs(self):
+        e = expert(icalUrls=[self.good("a"), self.good("b")])
+        self.assertEqual(self.go(e), 0)
+        real = slots.fetch
+
+        def fetch(url):
+            if url.endswith("-a"):
+                raise slots.URLTimeout
+            return real(url)
+
+        with mock.patch.object(slots, "fetch", fetch):
+            self.assertEqual(self.go(e, minutes=15), 0)
+        self.assertEqual(self.result()["generatedAt"], "2027-01-11T05:00:00Z")      # a from cache
+        state = json.loads((self.dir / "cache" / "state.json").read_text())
+        self.assertEqual([state[slots.cache_key("e1", u)] for u in e["icalUrls"]], [1, 0])
+        self.assertIn("e1 url#1 FAIL URLTimeout strike 1, cache 15 min", self.out.getvalue())
+        self.assert_clean()
+
+    @unittest.skipUnless(hasattr(signal, "SIGALRM"), "needs SIGALRM")
+    def test_real_timer_stops_an_impossible_rule(self):
+        rule = ics("DTSTART:20270101T000000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30")
+        t = time.monotonic()
+        with mock.patch.object(slots, "URL_BUDGET", 1), mock.patch.object(slots, "fetch", return_value=rule):
+            self.go(expert(icalUrls=[self.good()]))
+        self.assertLess(time.monotonic() - t, 10)
+        self.assertIn("FAIL URLTimeout strike 1", self.out.getvalue())
 
     def test_merge_uses_oldest_fetch(self):
         self.assertEqual(self.go(expert(icalUrls=[self.good("a")])), 0)

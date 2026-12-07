@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stage 7B: expert's secret iCal feeds -> signed, times-only file of free visit starts (out/slots-<id>.json).
 Run by run.sh as `python -I slots.py`. Nothing printed here may hold a URL, a message or a traceback."""
+import contextlib
 import datetime as dt
 import hashlib
 import hmac
@@ -8,6 +9,7 @@ import json
 import logging
 import os
 import re
+import signal
 import sys
 import urllib.request
 import warnings
@@ -27,6 +29,7 @@ SCHEME = "https://"            # tests switch to http:// for a local server
 TIMEOUT = 10
 MAX_BODY = 5 * 1024 * 1024
 MAX_INSTANCES = 5000
+URL_BUDGET = 30                # seconds of wall clock per URL: fetch + parse + expansion
 MAX_CACHE_AGE = 7200           # = slots_max_age in the hosting config.php
 STRIKES_FAIL = 3
 SUNSET_MARGIN = dt.timedelta(minutes=30)
@@ -124,6 +127,29 @@ class TooManyInstances(Exception):
     pass
 
 
+class URLTimeout(BaseException):   # BaseException: no library `except Exception` can swallow it
+    pass
+
+
+@contextlib.contextmanager
+def time_limit(seconds):
+    """TIMEOUT is per socket read and MAX_INSTANCES counts only yielded events; this bounds the whole URL."""
+    if not hasattr(signal, "SIGALRM"):   # Windows: tests only
+        yield
+        return
+
+    def ring(*_):
+        raise URLTimeout
+
+    old = signal.signal(signal.SIGALRM, ring)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+
+
 def fetch(url):
     if not url.startswith(SCHEME):
         raise ValueError("scheme")
@@ -161,7 +187,8 @@ def parse(body, start, end):
         s = to_utc(first)
         if s >= last:
             break
-        if str(ev.get("STATUS", "")).upper() == "CANCELLED" or str(ev.get("TRANSP", "")).upper() == "TRANSPARENT":
+        free = isinstance(first, dt.datetime) and str(ev.get("TRANSP", "")).upper() == "TRANSPARENT"   # all-day always blocks
+        if free or str(ev.get("STATUS", "")).upper() == "CANCELLED":
             continue
         until = ev["DTEND"].dt if "DTEND" in ev else ev.end
         if not isinstance(first, dt.datetime) and until <= first:
@@ -185,9 +212,10 @@ def calendar_busy(base, state, expert, n, url, now):
     end = (midnight + dt.timedelta(days=expert["horizonDays"] + 2)).astimezone(UTC)
     phase = "parse"
     try:
-        got = {"fetchedAt": int(now.timestamp()), "busy": parse(fetch(url), now - dt.timedelta(days=1), end)}
+        with time_limit(URL_BUDGET):
+            got = {"fetchedAt": int(now.timestamp()), "busy": parse(fetch(url), now - dt.timedelta(days=1), end)}
         error = None
-    except Exception as x:
+    except (Exception, URLTimeout) as x:
         got, error = None, type(x).__name__
     phase = "write"
     state[key] = state.get(key, 0) + 1 if error else 0
