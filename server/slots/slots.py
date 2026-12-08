@@ -35,7 +35,7 @@ URL_BUDGET = 30                # seconds of wall clock per URL: fetch + parse + 
 MAX_CACHE_AGE = 7200           # = slots_max_age in the hosting config.php
 STRIKES_FAIL = 3
 SUNSET_MARGIN = dt.timedelta(minutes=30)
-CONSULT_TYPES = ("phone", "onsite", "full")
+CONSULT_TYPES = ("phone", "video", "onsite", "full")
 CALL_GAP = 5                   # minutes around a "Zvans" event when no phone type says otherwise
 MAX_OUT = 200 * 1024           # the PHP reader refuses 256 KB: drop consultations before visits are lost
 phase = "parse"
@@ -131,11 +131,13 @@ def consult_kinds(e):
             continue
         c = wanted[name]
         hours = c.get("hours", e["hours"]) if isinstance(c, dict) else None
-        if hours is None or not (is_int(c.get("minutes"), 15, 480) and is_int(c.get("bufferMinutes"), 0, 120)) or hours_error(hours):
+        notice = c.get("noticeMinutes", e["noticeHours"] * 60) if isinstance(c, dict) else None
+        if hours is None or not (is_int(c.get("minutes"), 15, 480) and is_int(c.get("bufferMinutes"), 0, 120)
+                                 and is_int(notice, 0, 10080)) or hours_error(hours):
             bad.append(f"consults.{name}")
             continue
         kinds[name] = {**e, "visitMinutes": c["minutes"], "bufferMinutes": c["bufferMinutes"], "hours": hours,
-                       "daylightOnly": False, "gridHours": list(range(24))}
+                       "daylightOnly": False, "gridHours": list(range(24)), "noticeMinutes": notice}
     phone = kinds.get("phone")
     gap = phone["bufferMinutes"] if phone else CALL_GAP
     if phone:
@@ -330,10 +332,15 @@ def gap_of(kind, iv):
     return (kind.get("callGap", CALL_GAP) if len(iv) > 2 else kind["bufferMinutes"]) * 60
 
 
+def notice_of(kind):
+    """Minutes; a consultation kind may set its own, visits use noticeHours."""
+    return kind.get("noticeMinutes", kind["noticeHours"] * 60)
+
+
 def candidates(expert, busy, now):
     """expert = the visit settings or one consultation kind (consult_kinds)."""
     visit = dt.timedelta(minutes=expert["visitMinutes"])
-    earliest = now + dt.timedelta(hours=expert["noticeHours"])
+    earliest = now + dt.timedelta(minutes=notice_of(expert))
     free_days = holidays.country_holidays("LV")
     today = now.astimezone(RIGA).date()
     starts = []
@@ -385,7 +392,7 @@ def entries(starts, minutes):
 
 
 def signed(key, expert, generated_at, starts, consult=None):
-    """consult = {type: (starts, minutes)}; left out of the file when there is none."""
+    """consult = {type: (starts, minutes, notice minutes)}; left out of the file when there is none."""
     doc = {
         "version": 1,
         "generatedAt": iso(dt.datetime.fromtimestamp(generated_at, UTC)),
@@ -394,7 +401,8 @@ def signed(key, expert, generated_at, starts, consult=None):
         "slots": entries(starts, expert["visitMinutes"]),
     }
     if consult:
-        doc["consult"] = {name: entries(*c) for name, c in consult.items()}
+        doc["consult"] = {name: entries(c[0], c[1]) for name, c in consult.items()}
+        doc["consultNotice"] = {name: c[2] for name, c in consult.items()}
     body = json.dumps(doc, separators=(",", ":"), ensure_ascii=True).encode()
     if consult and len(body) > MAX_OUT:
         log(f"{expert['id']} consult dropped: size")
@@ -448,7 +456,7 @@ def run(base, now):
             log(f"config: {eid} {name} invalid")
             code = 1
         starts = sanity(candidates(visit, busy, now), visit)
-        consult = {name: (sanity(candidates(k, busy, now), k), k["visitMinutes"]) for name, k in kinds.items()}
+        consult = {name: (sanity(candidates(k, busy, now), k), k["visitMinutes"], notice_of(k)) for name, k in kinds.items()}
         data = signed(key, expert, min(at for at, _ in got), starts, consult)   # age = the oldest calendar
         phase = "write"
         write_atomic(base / "out" / f"slots-{eid}.json", data)

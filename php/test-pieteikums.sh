@@ -447,9 +447,10 @@ mk other "$(doc e9 "$A")"
 mk notjson 'not json'
 mk badnotice "$(doc badnotice "$A" "" 10081)"
 withc() { local d; d=$(doc "$1" "$2"); printf '%s,"consult":%s}' "${d%\}}" "$3"; }   # withc <id> <slots> <consult json>
-mk consult "$(withc consult "$A" "{\"phone\":[$(sl 2027-01-18T10:00:00Z 20),$(sl 2027-01-14T08:00:00Z 20),$B],\"video\":[$A]}")"
+mk consult "$(withc consult "$A" "{\"phone\":[$(sl 2027-01-18T10:00:00Z 20),$(sl 2027-01-14T08:00:00Z 20),$B],\"private\":[$A]}")"
 mk callonly "$(withc callonly "" "{\"phone\":[$A]}")"
 mk badconsult "$(withc badconsult "$A" '"x"')"
+N=$(sl 2027-01-15T10:30:00Z 20); d=$(withc notice "" "{\"phone\":[$N],\"video\":[$N]}"); mk notice "${d%\}},\"consultNotice\":{\"phone\":10}}"
 mk flipped "$(doc flipped "$A")"; sed -i 's/08:00:00Z","minutes/09:00:00Z","minutes/' "$SD/slots-flipped.json"
 printf '%064d' 0 > "$SD/slots-nonl.json"
 printf 'ABC\n{}' > "$SD/slots-badhex.json"
@@ -478,11 +479,12 @@ foreach (['nofile' => 'missing', 'big' => 'too_big', 'nonl' => 'bad_format', 'ba
     'notjson' => 'bad_json', 'badnotice' => 'bad_json', 'ver' => 'version', 'other' => 'wrong_expert', 'old' => 'stale',
     'edge' => 'ok', 'future' => 'future', 'past' => 'empty', 'none' => 'empty'] as $id => $e) { chk("reason $id", $e, $why($id)); }
 $c = $load('consult')['consult'] ?? [];
-chk('consult: known types only, checked and sorted', ['phone' => ['2027-01-16T08:00:00Z', '2027-01-18T10:00:00Z'], 'onsite' => [], 'full' => []],
+chk('consult: known types only, checked and sorted', ['phone' => ['2027-01-16T08:00:00Z', '2027-01-18T10:00:00Z'], 'video' => [], 'onsite' => [], 'full' => []],
     array_map(fn($l) => array_column($l, 'start'), $c));
 chk('only consultations free is ok', [true, [], 1], [$load('callonly')['ok'], $starts($load('callonly')), count($load('callonly')['consult']['phone'] ?? [])]);
 chk('bad consult never fails visits', [true, 1], [$load('badconsult')['ok'], count($starts($load('badconsult')))]);
-chk('no consult key: empty lists', ['phone' => [], 'onsite' => [], 'full' => []], $g['consult'] ?? null);
+chk('no consult key: empty lists', ['phone' => [], 'video' => [], 'onsite' => [], 'full' => []], $g['consult'] ?? null);
+chk('own notice per type, else the visit notice', [1, 0], [count($load('notice')['consult']['phone'] ?? []), count($load('notice')['consult']['video'] ?? [])]);
 chk('short key', 'bad_sig', $why('good', 'abc'));
 chk('wrong key', 'bad_sig', $why('good', str_repeat('f', 64)));
 chk('bad and too-soon entries dropped, rest kept', ['2027-01-15T14:00:00Z', '2027-01-18T08:00:00Z'], $starts($load('mixed')));

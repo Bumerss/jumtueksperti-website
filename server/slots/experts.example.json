@@ -7,8 +7,9 @@
   "visitMinutes": 90, "bufferMinutes": 30, "noticeHours": 4, "horizonDays": 21,
   "gridHours": [8, 10, 12, 14, 16], "workOnHolidays": false, "daylightOnly": true,
   "consults": {
-    "phone": {"minutes": 20, "bufferMinutes": 5,
+    "phone": {"minutes": 20, "bufferMinutes": 5, "noticeMinutes": 10,
               "hours": {"mon": [["08:00","20:00"]], "tue": [["08:00","20:00"]], "wed": [["08:00","20:00"]],
                         "thu": [["08:00","20:00"]], "fri": [["08:00","20:00"]]}},
+    "video": {"minutes": 20, "bufferMinutes": 30},
     "onsite": {"minutes": 60, "bufferMinutes": 30},
     "full": {"minutes": 120, "bufferMinutes": 30} } } ] }

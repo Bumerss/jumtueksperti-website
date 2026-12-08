@@ -5,7 +5,7 @@
 declare(strict_types=1);
 
 const SLOTS_MAX_BYTES = 256 * 1024;
-const SLOTS_CONSULT = ['phone', 'onsite', 'full'];
+const SLOTS_CONSULT = ['phone', 'video', 'onsite', 'full'];
 
 /* Config keys with their per-key defaults (needs cfg() from util.php). */
 function slots_cfg(): array
@@ -105,7 +105,9 @@ function slots_load(string $dir, string $id, string $key, int $now, int $maxAge)
     $slots = slots_entries($j['slots'], $now + $notice * 60);
     $consult = [];
     foreach (SLOTS_CONSULT as $type) {
-        $consult[$type] = slots_entries(is_array($j['consult'] ?? null) ? ($j['consult'][$type] ?? null) : null, $now + $notice * 60);
+        $own = is_array($j['consultNotice'] ?? null) ? ($j['consultNotice'][$type] ?? null) : null;   // else the visit notice
+        $own = is_int($own) && $own >= 0 && $own <= 10080 ? $own : $notice;
+        $consult[$type] = slots_entries(is_array($j['consult'] ?? null) ? ($j['consult'][$type] ?? null) : null, $now + $own * 60);
     }
     if (!$slots && !array_filter($consult)) {
         return slots_fail($id, 'empty');

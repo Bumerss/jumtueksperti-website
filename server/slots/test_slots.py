@@ -61,7 +61,8 @@ def span(a, b, call=False):
 
 
 EVENING = {d: [["08:00", "20:00"]] for d in WEEK}
-CONSULTS = {"phone": {"minutes": 20, "bufferMinutes": 5, "hours": EVENING},
+CONSULTS = {"phone": {"minutes": 20, "bufferMinutes": 5, "noticeMinutes": 10, "hours": EVENING},
+            "video": {"minutes": 20, "bufferMinutes": 30},
             "onsite": {"minutes": 60, "bufferMinutes": 30}, "full": {"minutes": 120, "bufferMinutes": 30}}
 
 
@@ -366,11 +367,24 @@ class Run(Quiet):
         self.assertEqual(self.go(e), 0)
         self.assertEqual((self.dir / "out" / "slots-e1.json").read_bytes(), (FIX / "slots-e1.json").read_bytes())
 
+    def test_short_notice_and_video(self):
+        _, kinds, bad = slots.consult_kinds(expert(consults=CONSULTS, noticeHours=4))
+        now = "2027-01-11 09:00"
+        self.assertEqual(bad, [])
+        self.assertEqual(clocks(kinds["phone"], "2027-01-11", now=now)[0], "09:15")      # 10 min notice
+        self.assertEqual(clocks(kinds["video"], "2027-01-11", now=now)[0], "13:00")      # visit notice
+        call = (*span("2027-01-11 10:00", "2027-01-11 10:20"), 1)
+        meet = span("2027-01-11 14:00", "2027-01-11 15:00")
+        got = clocks(kinds["video"], "2027-01-11", (call, meet), now=now)
+        self.assertNotIn("14:00", got)
+        self.assertIn("15:30", got)                                                     # full driving gap
+
     def test_consults(self):
         e = expert(icalUrls=[self.good()], horizonDays=2, consults=CONSULTS)
         self.assertEqual(self.go(e), 0)
         got = self.result()
-        self.assertEqual({k: v[0]["minutes"] for k, v in got["consult"].items()}, {"phone": 20, "onsite": 60, "full": 120})
+        self.assertEqual({k: v[0]["minutes"] for k, v in got["consult"].items()}, {"phone": 20, "video": 20, "onsite": 60, "full": 120})
+        self.assertEqual(got["consultNotice"], {"phone": 10, "video": 0, "onsite": 0, "full": 0})
         self.assertIn("2027-01-11T17:40:00Z", [s["start"] for s in got["consult"]["phone"]])      # 19:40 Riga
         self.assertIn("e1 OK", self.out.getvalue())
         e["consults"] = {"phone": {"minutes": 5, "bufferMinutes": 5}, "onsite": CONSULTS["onsite"], "private-x": {}}
