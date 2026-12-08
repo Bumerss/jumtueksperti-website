@@ -50,6 +50,21 @@ def hours_on(starts, day):
     return [s.astimezone(slots.RIGA).hour for s in starts if str(s.astimezone(slots.RIGA).date()) == day]
 
 
+def clocks(kind, day, intervals=(), now="2027-01-11 00:00"):
+    """Offered local "HH:MM" starts of one kind on one day."""
+    starts = slots.sanity(slots.candidates(kind, [list(i) for i in intervals], at(now)), kind)
+    return [f"{s.astimezone(slots.RIGA):%H:%M}" for s in starts if str(s.astimezone(slots.RIGA).date()) == day]
+
+
+def span(a, b, call=False):
+    return [int(at(a).timestamp()), int(at(b).timestamp())] + [1] * call
+
+
+EVENING = {d: [["08:00", "20:00"]] for d in WEEK}
+CONSULTS = {"phone": {"minutes": 20, "bufferMinutes": 5, "hours": EVENING},
+            "onsite": {"minutes": 60, "bufferMinutes": 30}, "full": {"minutes": 120, "bufferMinutes": 30}}
+
+
 def free(now, day, intervals=(), **kw):
     e = expert(**kw)
     return hours_on(slots.sanity(slots.candidates(e, [list(i) for i in intervals], at(now)), e), day)
@@ -104,6 +119,16 @@ class Feed(Quiet):
         self.assertEqual(got[0][0], int(at("2027-01-15 17:00").timestamp()))
         self.assertEqual(free("2027-01-15 00:00", "2027-01-15", got), [8, 10, 12, 14])
 
+    def test_calls_are_marked_and_survive_the_cache(self):
+        timed = "DTSTART:20270112T080000Z\r\nDURATION:PT20M\r\nSUMMARY:"
+        got = slots.parse(ics(timed + "Zvans: J. B.", timed + "Zvanīt klientam", "DTSTART;VALUE=DATE:20270113\r\nSUMMARY:Zvans"),
+                          at("2027-01-11 00:00"), at("2027-01-20 00:00"))
+        self.assertEqual(sorted(len(iv) for iv in got), [2, 2, 3])
+        cached = json.loads(json.dumps(slots.pack(0, got)))
+        self.assertEqual([len(iv) for iv in cached["busy"]], [2, 2, 2])      # older code can still read it
+        self.assertEqual(slots.unpack(cached), got)
+        self.assertEqual(slots.unpack({"busy": [[1, 2]]}), [[1, 2]])         # cache written before calls
+
     def test_not_a_calendar_is_an_error(self):
         for body in (b"<html>login</html>", b"", ics("DTSTART:20270115T100000Z")[:-20], ics("DTSTART:garbage")):
             with self.assertRaises(Exception):
@@ -121,9 +146,30 @@ class Feed(Quiet):
 
 class Candidates(Quiet):
     def test_buffer_edge(self):
-        before = int(at("2027-01-12 09:30").timestamp())          # 10:00 - 30 min
-        self.assertIn(10, free("2027-01-11 00:00", "2027-01-12", [(before - 600, before)]))
-        self.assertNotIn(10, free("2027-01-11 00:00", "2027-01-12", [(before - 600, before + 60)]))
+        self.assertIn("10:00", clocks(expert(), "2027-01-12", [span("2027-01-12 09:20", "2027-01-12 09:30")]))
+        got = clocks(expert(), "2027-01-12", [span("2027-01-12 09:20", "2027-01-12 09:31")])
+        self.assertNotIn("10:00", got)
+        self.assertIn("10:05", got)
+
+    def test_start_right_after_an_event(self):
+        day = "2027-01-12"
+        meeting = [span("2027-01-12 10:00", "2027-01-12 10:35")]
+        self.assertEqual(clocks(expert(), day, meeting), ["08:00", "11:05", "12:00", "14:00", "16:00"])
+        call = [span("2027-01-12 10:40", "2027-01-12 11:00", call=True)]
+        visit, kinds, bad = slots.consult_kinds(expert(consults=CONSULTS))
+        self.assertEqual(bad, [])
+        self.assertEqual(clocks(visit, day, call), ["08:00", "11:05", "12:00", "14:00", "16:00"])
+        self.assertEqual(clocks(kinds["onsite"], day, call)[:4], ["08:00", "09:00", "11:05", "12:00"])
+
+    def test_phone(self):
+        day = "2027-12-14"                                          # dark long before 20:00
+        visit, kinds, _ = slots.consult_kinds(expert(consults=CONSULTS, daylightOnly=True))
+        now = "2027-12-13 00:00"
+        self.assertEqual(clocks(kinds["phone"], day, now=now)[:3], ["08:00", "08:25", "08:50"])
+        self.assertEqual(clocks(kinds["phone"], day, now=now)[-1], "19:40")
+        self.assertEqual(clocks(visit, day, now=now), ["10:00", "12:00"])
+        got = clocks(kinds["phone"], day, [span("2027-12-14 10:00", "2027-12-14 11:00")], now=now)
+        self.assertEqual([c for c in got if "09:00" <= c <= "11:40"], ["09:15", "11:05", "11:20"])   # 5 min gap only
 
     def test_hours_gap(self):
         hours = {"mon": [["08:00", "12:00"], ["13:00", "18:00"]]}
@@ -319,6 +365,25 @@ class Run(Quiet):
         e = expert(icalUrls=[self.good()], horizonDays=2, noticeHours=4, gridHours=[10, 14])
         self.assertEqual(self.go(e), 0)
         self.assertEqual((self.dir / "out" / "slots-e1.json").read_bytes(), (FIX / "slots-e1.json").read_bytes())
+
+    def test_consults(self):
+        e = expert(icalUrls=[self.good()], horizonDays=2, consults=CONSULTS)
+        self.assertEqual(self.go(e), 0)
+        got = self.result()
+        self.assertEqual({k: v[0]["minutes"] for k, v in got["consult"].items()}, {"phone": 20, "onsite": 60, "full": 120})
+        self.assertIn("2027-01-11T17:40:00Z", [s["start"] for s in got["consult"]["phone"]])      # 19:40 Riga
+        self.assertIn("e1 OK", self.out.getvalue())
+        e["consults"] = {"phone": {"minutes": 5, "bufferMinutes": 5}, "onsite": CONSULTS["onsite"], "private-x": {}}
+        self.assertEqual(self.go(e), 1)
+        got = self.result()
+        self.assertEqual(list(got["consult"]), ["onsite"])
+        self.assertTrue(got["slots"])
+        self.assertIn("config: e1 consults.phone invalid", self.out.getvalue())
+        with mock.patch.object(slots, "MAX_OUT", 100):
+            self.assertEqual(self.go(expert(icalUrls=[self.good()], consults=CONSULTS)), 0)
+        self.assertNotIn("consult", self.result())
+        self.assertIn("e1 consult dropped: size", self.out.getvalue())
+        self.assert_clean()
 
     def test_empty_list_is_written(self):
         self.assertEqual(self.go(expert(icalUrls=[self.good()], hours={})), 0)

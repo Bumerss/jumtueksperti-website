@@ -1,8 +1,11 @@
 <?php
-/* Stage 7B: reads the signed free-times file that bum-server uploads (server/slots/slots.py). Used by step C. */
+/* Stage 7B: reads the signed free-times file that bum-server uploads (server/slots/slots.py). Used by step C.
+ * ok = at least one free start of any kind: 'slots' (visits) can be empty while a consultation list is not.
+ * Offered starts may overlap each other: step C must check overlap with holds, not equal start times. */
 declare(strict_types=1);
 
 const SLOTS_MAX_BYTES = 256 * 1024;
+const SLOTS_CONSULT = ['phone', 'onsite', 'full'];
 
 /* Config keys with their per-key defaults (needs cfg() from util.php). */
 function slots_cfg(): array
@@ -34,6 +37,21 @@ function slots_time(mixed $s): ?int
     $d = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $s, new DateTimeZone('UTC'));
     $e = DateTimeImmutable::getLastErrors();
     return $d === false || ($e && ($e['warning_count'] || $e['error_count'])) ? null : $d->getTimestamp();
+}
+
+/* Valid, not too soon, sorted, one per start. A bad entry is dropped, not the file. */
+function slots_entries(mixed $list, int $earliest): array
+{
+    $out = [];
+    foreach (is_array($list) ? $list : [] as $s) {
+        $start = is_array($s) ? slots_time($s['start'] ?? null) : null;
+        $min = is_array($s) ? ($s['minutes'] ?? null) : null;
+        if ($start !== null && is_int($min) && $min >= 15 && $min <= 480 && $start >= $earliest) {
+            $out[$start] = ['start' => $s['start'], 'minutes' => $min];
+        }
+    }
+    ksort($out);
+    return array_values($out);
 }
 
 function slots_load(string $dir, string $id, string $key, int $now, int $maxAge): array
@@ -84,17 +102,13 @@ function slots_load(string $dir, string $id, string $key, int $now, int $maxAge)
     if (!is_int($notice) || $notice < 0 || $notice > 10080 || !is_array($j['slots'] ?? null)) {
         return slots_fail($id, 'bad_json');
     }
-    $slots = [];
-    foreach ($j['slots'] as $s) {   // a bad or too-soon entry is dropped, not the file
-        $start = is_array($s) ? slots_time($s['start'] ?? null) : null;
-        $min = is_array($s) ? ($s['minutes'] ?? null) : null;
-        if ($start !== null && is_int($min) && $min >= 15 && $min <= 480 && $start >= $now + $notice * 60) {
-            $slots[$start] = ['start' => $s['start'], 'minutes' => $min];
-        }
+    $slots = slots_entries($j['slots'], $now + $notice * 60);
+    $consult = [];
+    foreach (SLOTS_CONSULT as $type) {
+        $consult[$type] = slots_entries(is_array($j['consult'] ?? null) ? ($j['consult'][$type] ?? null) : null, $now + $notice * 60);
     }
-    if (!$slots) {
+    if (!$slots && !array_filter($consult)) {
         return slots_fail($id, 'empty');
     }
-    ksort($slots);
-    return ['ok' => true, 'slots' => array_values($slots), 'generatedAt' => $gen, 'noticeMinutes' => $notice];
+    return ['ok' => true, 'slots' => $slots, 'consult' => $consult, 'generatedAt' => $gen, 'noticeMinutes' => $notice];
 }

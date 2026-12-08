@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Stage 7B: expert's secret iCal feeds -> signed, times-only file of free visit starts (out/slots-<id>.json).
+"""Stage 7B: expert's secret iCal feeds -> signed, times-only file of free visit and consultation starts
+(out/slots-<id>.json).
 Run by run.sh as `python -I slots.py`. Nothing printed here may hold a URL, a message or a traceback."""
 import contextlib
 import datetime as dt
@@ -34,6 +35,9 @@ URL_BUDGET = 30                # seconds of wall clock per URL: fetch + parse + 
 MAX_CACHE_AGE = 7200           # = slots_max_age in the hosting config.php
 STRIKES_FAIL = 3
 SUNSET_MARGIN = dt.timedelta(minutes=30)
+CONSULT_TYPES = ("phone", "onsite", "full")
+CALL_GAP = 5                   # minutes around a "Zvans" event when no phone type says otherwise
+MAX_OUT = 200 * 1024           # the PHP reader refuses 256 KB: drop consultations before visits are lost
 phase = "parse"
 
 
@@ -96,7 +100,10 @@ def config_error(e):
     base = e.get("base")
     if e["daylightOnly"] and not (isinstance(base, dict) and is_num(base.get("lat"), -65, 65) and is_num(base.get("lon"), -180, 180)):
         return "base invalid"
-    hours = e.get("hours")
+    return hours_error(e.get("hours"))
+
+
+def hours_error(hours):
     if not isinstance(hours, dict) or set(hours) - set(DAYS):
         return "hours invalid"
     for day, intervals in hours.items():
@@ -109,6 +116,33 @@ def config_error(e):
                 return f"hours.{day} invalid"
             last = b
     return None
+
+
+def consult_kinds(e):
+    """(visit kind, {type: kind}, bad names). A kind is what candidates() reads; a bad type never stops visits."""
+    wanted = e.get("consults", {})
+    if not isinstance(wanted, dict):
+        wanted, bad = {}, ["consults"]
+    else:
+        bad = ["consults: unknown type"] if set(wanted) - set(CONSULT_TYPES) else []
+    kinds = {}
+    for name in CONSULT_TYPES:
+        if name not in wanted:
+            continue
+        c = wanted[name]
+        hours = c.get("hours", e["hours"]) if isinstance(c, dict) else None
+        if hours is None or not (is_int(c.get("minutes"), 15, 480) and is_int(c.get("bufferMinutes"), 0, 120)) or hours_error(hours):
+            bad.append(f"consults.{name}")
+            continue
+        kinds[name] = {**e, "visitMinutes": c["minutes"], "bufferMinutes": c["bufferMinutes"], "hours": hours,
+                       "daylightOnly": False, "gridHours": list(range(24))}
+    phone = kinds.get("phone")
+    gap = phone["bufferMinutes"] if phone else CALL_GAP
+    if phone:
+        phone["stepMinutes"] = phone["visitMinutes"] + gap      # back to back: 08:00, 08:25, 08:50
+    for kind in kinds.values():
+        kind["callGap"] = gap
+    return {**e, "callGap": gap}, kinds, bad
 
 
 # ---------- feed
@@ -196,7 +230,7 @@ def away_title(title):
 
 
 def parse(body, start, end):
-    """Busy [from, to) epoch pairs of the instances between start and end."""
+    """Busy [from, to) epoch pairs of the instances between start and end; a phone call is [from, to, 1]."""
     if not body.rstrip().endswith(b"END:VCALENDAR"):    # truncated or not a calendar
         raise ValueError("incomplete")
     cal = icalendar.Calendar.from_ical(body)
@@ -223,8 +257,19 @@ def parse(body, start, end):
         until = ev["DTEND"].dt if "DTEND" in ev else ev.end
         if not isinstance(first, dt.datetime) and until <= first:
             until = first + dt.timedelta(days=1)
-        busy.append([int(s.timestamp()), int(to_utc(until).timestamp())])
+        call = isinstance(first, dt.datetime) and str(ev.get("SUMMARY", "")).strip().casefold().startswith("zvans")
+        busy.append([int(s.timestamp()), int(to_utc(until).timestamp())] + [1] * call)
     return busy
+
+
+def pack(fetched_at, busy):
+    """Cache form: plain pairs (older code reads them) plus the positions of the calls."""
+    return {"fetchedAt": fetched_at, "busy": [iv[:2] for iv in busy], "calls": [i for i, iv in enumerate(busy) if len(iv) > 2]}
+
+
+def unpack(cached):
+    calls = set(cached.get("calls", []))
+    return [cached["busy"][i][:2] + [1] * (i in calls) for i in range(len(cached["busy"]))]
 
 
 def cache_key(eid, url):
@@ -243,21 +288,21 @@ def calendar_busy(base, state, expert, n, url, now):
     phase = "parse"
     try:
         with time_limit(URL_BUDGET):
-            got = {"fetchedAt": int(now.timestamp()), "busy": parse(fetch(url), now - dt.timedelta(days=1), end)}
+            got = parse(fetch(url), now - dt.timedelta(days=1), end)
         error = None
     except (Exception, URLTimeout) as x:
         got, error = None, type(x).__name__
     phase = "write"
     state[key] = state.get(key, 0) + 1 if error else 0
     write_atomic(base / "cache" / "state.json", json.dumps(state).encode())
-    if got:
-        write_atomic(cache, json.dumps(got, separators=(",", ":")).encode())
-        return got["fetchedAt"], got["busy"]
+    if got is not None:
+        write_atomic(cache, json.dumps(pack(int(now.timestamp()), got), separators=(",", ":")).encode())
+        return int(now.timestamp()), got
     old = read_json(cache)
     age = int(now.timestamp()) - old["fetchedAt"] if old else None
     usable = age is not None and age < MAX_CACHE_AGE
     log(f"{eid} url#{n} FAIL {error} strike {state[key]}, " + (f"cache {age // 60} min" if usable else "no usable cache"))
-    return (old["fetchedAt"], old["busy"]) if usable else None
+    return (old["fetchedAt"], unpack(old)) if usable else None
 
 
 # ---------- slots
@@ -272,9 +317,22 @@ def in_hours(start, end, hours):
                for a, b in hours.get(DAYS[day.weekday()], []))
 
 
+def grid_of(kind, day):
+    """Fixed start times of a day, minutes after local midnight."""
+    step = kind.get("stepMinutes")
+    if step:
+        return [m for a, b in kind["hours"].get(DAYS[day.weekday()], []) for m in range(minutes_of(a), minutes_of(b), step)]
+    return sorted({h * 60 for h in kind["gridHours"]})
+
+
+def gap_of(kind, iv):
+    """Seconds kept free around a busy interval. Around a call only the call gap: the drive may overlap it."""
+    return (kind.get("callGap", CALL_GAP) if len(iv) > 2 else kind["bufferMinutes"]) * 60
+
+
 def candidates(expert, busy, now):
+    """expert = the visit settings or one consultation kind (consult_kinds)."""
     visit = dt.timedelta(minutes=expert["visitMinutes"])
-    buf = expert["bufferMinutes"] * 60
     earliest = now + dt.timedelta(hours=expert["noticeHours"])
     free_days = holidays.country_holidays("LV")
     today = now.astimezone(RIGA).date()
@@ -286,16 +344,26 @@ def candidates(expert, busy, now):
         light = None
         if expert["daylightOnly"]:
             light = sun(Observer(expert["base"]["lat"], expert["base"]["lon"]), date=day, tzinfo=RIGA)
-        for h in sorted(set(expert["gridHours"])):
-            start = local_utc(day, h * 60)
+
+        def fits(start):
             end = start + visit
             if not in_hours(start, end, expert["hours"]) or start < earliest:
-                continue
+                return False
             if light and not (start >= light["sunrise"] and end <= light["sunset"] - SUNSET_MARGIN):
+                return False
+            return not any(iv[0] < end.timestamp() + gap_of(expert, iv) and iv[1] > start.timestamp() - gap_of(expert, iv)
+                           for iv in busy)
+
+        grid = [local_utc(day, m) for m in grid_of(expert, day)]
+        picked = {s for s in grid if fits(s)}
+        for iv in busy:     # also offer "right after an event" (11:05) where the fixed start before it is not free
+            after = dt.datetime.fromtimestamp((iv[1] + gap_of(expert, iv) + 299) // 300 * 300, UTC)
+            if after.astimezone(RIGA).date() != day:
                 continue
-            if any(s < end.timestamp() + buf and e > start.timestamp() - buf for s, e in busy):
-                continue
-            starts.append(start)
+            before = max((g for g in grid if g <= after), default=None)
+            if before not in picked and fits(after):
+                picked.add(after)
+        starts += sorted(picked)
     return starts
 
 
@@ -312,14 +380,25 @@ def sanity(starts, expert):
     return keep
 
 
-def signed(key, expert, generated_at, starts):
-    body = json.dumps({
+def entries(starts, minutes):
+    return [{"start": iso(s), "minutes": minutes} for s in sorted(set(starts))]
+
+
+def signed(key, expert, generated_at, starts, consult=None):
+    """consult = {type: (starts, minutes)}; left out of the file when there is none."""
+    doc = {
         "version": 1,
         "generatedAt": iso(dt.datetime.fromtimestamp(generated_at, UTC)),
         "expertId": expert["id"],
         "noticeMinutes": expert["noticeHours"] * 60,
-        "slots": [{"start": iso(s), "minutes": expert["visitMinutes"]} for s in sorted(set(starts))],
-    }, separators=(",", ":"), ensure_ascii=True).encode()
+        "slots": entries(starts, expert["visitMinutes"]),
+    }
+    if consult:
+        doc["consult"] = {name: entries(*c) for name, c in consult.items()}
+    body = json.dumps(doc, separators=(",", ":"), ensure_ascii=True).encode()
+    if consult and len(body) > MAX_OUT:
+        log(f"{expert['id']} consult dropped: size")
+        return signed(key, expert, generated_at, starts)
     return hmac.new(key, body, hashlib.sha256).hexdigest().encode() + b"\n" + body
 
 
@@ -363,11 +442,17 @@ def run(base, now):
             code = 1
             continue
         phase = "slots"
-        starts = sanity(candidates(expert, [iv for _, busy in got for iv in busy], now), expert)
-        data = signed(key, expert, min(at for at, _ in got), starts)   # age = the oldest calendar
+        busy = [iv for _, intervals in got for iv in intervals]
+        visit, kinds, bad = consult_kinds(expert)
+        for name in bad:
+            log(f"config: {eid} {name} invalid")
+            code = 1
+        starts = sanity(candidates(visit, busy, now), visit)
+        consult = {name: (sanity(candidates(k, busy, now), k), k["visitMinutes"]) for name, k in kinds.items()}
+        data = signed(key, expert, min(at for at, _ in got), starts, consult)   # age = the oldest calendar
         phase = "write"
         write_atomic(base / "out" / f"slots-{eid}.json", data)
-        log(f"{eid} OK {len(starts)} slots")
+        log(f"{eid} OK {len(starts)} slots" + "".join(f", {name} {len(c[0])}" for name, c in consult.items()))
     return code
 
 
