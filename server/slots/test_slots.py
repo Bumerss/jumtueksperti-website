@@ -79,10 +79,21 @@ class Feed(Quiet):
         self.assertEqual(hours_on(starts, "2027-01-21"), ALL)       # the day after the last all-day date is free
         self.assertEqual(hours_on(starts, "2027-01-12"), ALL)       # cancelled + transparent block nothing
 
-    def test_free_blocks_only_all_day(self):
-        got = busy(ics("DTSTART;VALUE=DATE:20270113\r\nDTEND;VALUE=DATE:20270115\r\nTRANSP:TRANSPARENT",
-                       "DTSTART:20270112T080000Z\r\nDURATION:PT1H\r\nTRANSP:TRANSPARENT"))
-        self.assertEqual(got, [("12 22:00", "14 22:00")])
+    def test_free_all_day_blocks_only_by_title_or_busy(self):
+        def day(d, title, transp="TRANSPARENT"):
+            return f"DTSTART;VALUE=DATE:202701{d}\r\nSUMMARY:{title}\r\nTRANSP:{transp}"
+        got = busy(ics(day(13, "! Spānija"), day(15, "Aizņemts"), day(17, "Samaksāt rēķinu"), day(19, "Rēķins", "OPAQUE"),
+                       "DTSTART:20270112T080000Z\r\nDURATION:PT1H\r\nSUMMARY:! aizņemts\r\nTRANSP:TRANSPARENT"))
+        self.assertEqual([g[1][:2] for g in got], ["13", "15", "19"])
+
+    def test_away_titles(self):
+        for t in ("aizņemts", "AIZNEMTS.", "Aizņemta visu dienu", "aiz.ņemts", "aiznemt", "aiznems", "aizemts", "aiznmets",
+                  "azemts", "Spānija/aizņemts", "Atvaļinājums", "atvalinajuma", "atvlinajums", "Esmu slims", "slima",
+                  "Slimība", "  !jebkas"):
+            self.assertTrue(slots.away_title(t), t)
+        for t in ("", "Samaksāt rēķinu", "Dzimšanas diena", "Aizvest auto", "Aiziet uz banku", "Atsūtīt tāmi",
+                  "Silta jaka", "Zvanīt!"):
+            self.assertFalse(slots.away_title(t), t)
 
     def test_time_zones(self):
         def one(line):

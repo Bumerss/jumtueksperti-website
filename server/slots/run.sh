@@ -4,7 +4,7 @@
 # upload.env: TARGET=local (LOCAL_DIR=...) or TARGET=ftp (FTP_HOST, FTP_USER, FTP_PASS, FTP_DIR outside public_html).
 # Env override for the sandbox tests only: SLOTS_DIR.
 set -u
-S=${SLOTS_DIR:-$HOME/slots}
+S=${SLOTS_DIR:-$(cd "$(dirname "$0")" && pwd)}
 cd "$S" || exit 1
 umask 077
 exec 9>"$S/.run.lock"

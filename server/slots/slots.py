@@ -11,6 +11,7 @@ import os
 import re
 import signal
 import sys
+import unicodedata
 import urllib.request
 import warnings
 from pathlib import Path
@@ -167,6 +168,33 @@ def to_utc(t):
     return (t if t.tzinfo else t.replace(tzinfo=RIGA)).astimezone(UTC)
 
 
+def one_typo(a, b):
+    """Equal, or one letter changed, missing, added or swapped with its neighbour."""
+    i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return (a[i + 1:] == b[i + 1:] or a[i:] == b[i + 1:] or a[i + 1:] == b[i:]
+            or (a[i + 2:] == b[i + 2:] and a[i:i + 2] == b[i:i + 2][::-1])) and abs(len(a) - len(b)) <= 1
+
+
+def like(word, key):
+    """word is key with any ending and one typo, or key with up to two letters left out."""
+    if any(one_typo(word[:n], key) for n in (len(key) - 1, len(key), len(key) + 1)):
+        return True
+    rest = iter(key)
+    return len(word) >= len(key) - 2 and all(c in rest for c in word)
+
+
+def away_title(title):
+    """All-day title that means the expert is away: starts with "!" or says aizņemts / atvaļinājums / slims.
+    The title is only looked at here; it is never stored or logged."""
+    if title.lstrip().startswith("!"):
+        return True
+    plain = "".join(c for c in unicodedata.normalize("NFKD", title.casefold()) if not unicodedata.combining(c))
+    # both readings: punctuation inside a word ("aiz.ņemts") and between words ("Spānija/aizņemts")
+    words = ["".join(c for c in w if c.isalpha()) for w in plain.split()] + re.findall(r"[a-z]+", plain)
+    return any(any(like(w, k) for k in ("aiznemt", "aiznemts", "atvalinaj", "atvalinajums"))
+               or w.startswith("slim") or (len(w) > 3 and one_typo(w, "slims")) for w in words)
+
+
 def parse(body, start, end):
     """Busy [from, to) epoch pairs of the instances between start and end."""
     if not body.rstrip().endswith(b"END:VCALENDAR"):    # truncated or not a calendar
@@ -187,7 +215,9 @@ def parse(body, start, end):
         s = to_utc(first)
         if s >= last:
             break
-        free = isinstance(first, dt.datetime) and str(ev.get("TRANSP", "")).upper() == "TRANSPARENT"   # all-day always blocks
+        free = str(ev.get("TRANSP", "")).upper() == "TRANSPARENT"
+        if free and not isinstance(first, dt.datetime):   # Google's all-day default is "free": the title decides
+            free = not away_title(str(ev.get("SUMMARY", "")))
         if free or str(ev.get("STATUS", "")).upper() == "CANCELLED":
             continue
         until = ev["DTEND"].dt if "DTEND" in ev else ev.end
