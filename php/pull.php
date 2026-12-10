@@ -5,6 +5,7 @@
  *   GET  pull.php?list                 -> {"items":[{"id","received"}]}  received (incl. incomplete) only, oldest first, max 500
  *   GET  pull.php?id=<ID>              -> request in the SiteNote format + raw "fields" + file manifest + lines 1.1-1.15
  *   GET  pull.php?id=<ID>&n=<1..max>   -> the file, streamed
+ *   GET  pull.php?building=<14 digits> -> {"vzd","lines"} lines 1.1-1.15 for a building the expert picked on the phone (no request)
  *   POST pull.php?delete=<ID>          -> body: JSON manifest [{"n","sha256"}] = the full file list; 200 also when already gone
  *
  * Every call needs X-Intake-Key (only its SHA-256 is in the config: key_sha256). 401s are rate limited (a valid key never is).
@@ -432,6 +433,16 @@ function action_delete(string $id): never
     out(200, ['ok' => true, 'emailNotSent' => $res['emailNotSent']]);
 }
 
+/* Lines for a project the expert made on the phone: same enrich() as a request, without client answers. */
+function action_building(string $cad): never
+{
+    if (!preg_match('/^\d{14}$/', $cad)) {
+        out(400, ['error' => 'bad_request']);
+    }
+    $o = enrich(['buildingCad' => $cad], (string)cfg('lookup_db', ''));
+    out(200, ['vzd' => $o['vzd'], 'lines' => (object)$o['lines']]);
+}
+
 function authorize(): void
 {
     $hash = (string)cfg('key_sha256', '');
@@ -464,6 +475,9 @@ function main(): void
     }
     if ($method === 'GET' && isset($_GET['list'])) {
         action_list();
+    }
+    if ($method === 'GET' && isset($_GET['building'])) {
+        action_building((string)$_GET['building']);
     }
     $id = (string)($_GET['id'] ?? $_GET['delete'] ?? '');
     if (!preg_match(ID_RE, $id)) {

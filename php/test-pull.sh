@@ -139,7 +139,12 @@ if [ -f "$DB" ]; then
   C=$(mkreq "$LV_SVC" "$LV_URG" "$LV_TYPE" -F buildingCad=01001210064003); pull "$PU?id=$C"
   eq "1.12 from VZD" 2005 "$(jl "$R_BODY" 1.12 value)"; eq "1.12 source auto" "Automātiski" "$(jl "$R_BODY" 1.12 source)"
   over '{"lookup_db":"/nav/tada.db"}'; pull "$PU?id=$C"; eq "db missing still served" 200 "$R_CODE"; eq "db missing -> nav pieejams" "nav pieejams" "$(jv "$R_BODY" vzd)"; over
+  pull "$PU?building=01001210064003"; eq "building 200" 200 "$R_CODE"; eq "building vzd ok" ok "$(jv "$R_BODY" vzd)"
+  eq "building 1.12" 2005 "$(jl "$R_BODY" 1.12 value)"; eq "building 1.1 auto" "Automātiski" "$(jl "$R_BODY" 1.1 source)"; hasnt "building no request fields" '"contact"' "$R_BODY"
+  pull "$PU?building=01001210064999"; eq "unknown building" "nav atrasts" "$(jv "$R_BODY" vzd)"
 fi
+pull "$PU?building=0100121006"; eq "building bad code -> 400" 400 "$R_CODE"
+USEKEY=wrong pull "$PU?building=01001210064003"; eq "building wrong key -> 401" 401 "$R_CODE"
 # coordinates (stage 6): tiny fixture DBs. NEW has addresses.lat/lon; OLD is a pre-stage-6 DB (no such columns) that must still give lines.
 php -r '$d=new SQLite3($argv[1]);$d->exec("CREATE TABLE addresses(id INTEGER PRIMARY KEY,obj_cad TEXT,obj_type TEXT,full TEXT,post TEXT,arcode INTEGER,lat REAL,lon REAL);
  INSERT INTO addresses VALUES(1,\"01001210064003\",\"B\",\"x\",NULL,1,56.95,24.1),(2,\"01001210064\",\"P\",\"x\",NULL,2,56.9,24.2),(3,\"01001210064\",\"P\",\"x\",NULL,3,57.1,24.3),(4,\"02002220075\",\"P\",\"y\",NULL,4,NULL,NULL)");' "$T/new.db"
